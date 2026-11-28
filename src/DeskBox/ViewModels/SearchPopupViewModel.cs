@@ -1893,10 +1893,10 @@ public sealed partial class SearchPopupViewModel : ObservableObject, IDisposable
         // applies to file-style tabs.
         if (!tab.SupportsFileSort || SortColumn == ResultSortColumn.Relevance)
         {
-            return items.ToList();
+            return ApplyUnifiedSections(items.ToList(), tab);
         }
 
-        return SortColumn switch
+        List<SearchResultItem> sorted = SortColumn switch
         {
             ResultSortColumn.Name => (SortAscending
                     ? items.OrderBy(i => i.Title, StringComparer.OrdinalIgnoreCase)
@@ -1927,13 +1927,71 @@ public sealed partial class SearchPopupViewModel : ObservableObject, IDisposable
                 .ToList(),
             _ => items.ToList()
         };
+
+        return ApplyUnifiedSections(sorted, tab);
     }
+
+    /// <summary>
+    /// Splits the unified "All" list into explicit sections so applications (.exe / .lnk)
+    /// never interleave with documents: actions and DeskBox content stay on top, then the
+    /// application block, then everything else. Each block gets a caption on its first row.
+    /// Other tabs are left untouched and only have stale captions cleared.
+    /// </summary>
+    private List<SearchResultItem> ApplyUnifiedSections(List<SearchResultItem> items, SearchTabItem tab)
+    {
+        foreach (SearchResultItem poolItem in ActivePool)
+        {
+            poolItem.SectionHeader = null;
+        }
+
+        if (tab.Id != "all")
+        {
+            return items;
+        }
+
+        var ordered = new List<SearchResultItem>(items.Count);
+        var applications = new List<SearchResultItem>();
+        var files = new List<SearchResultItem>();
+
+        foreach (SearchResultItem item in items)
+        {
+            if (!IsFileLike(item))
+            {
+                ordered.Add(item);
+            }
+            else if (item.IsApplication)
+            {
+                applications.Add(item);
+            }
+            else
+            {
+                files.Add(item);
+            }
+        }
+
+        if (applications.Count > 0)
+        {
+            applications[0].SectionHeader = _localizationService.T("Search.Tab.App");
+            ordered.AddRange(applications);
+        }
+
+        if (files.Count > 0)
+        {
+            files[0].SectionHeader = _localizationService.T("Search.Tab.File");
+            ordered.AddRange(files);
+        }
+
+        return ordered;
+    }
+
+    private static bool IsFileLike(SearchResultItem item) =>
+        item.Kind is SearchResultKind.File or SearchResultKind.Folder;
 
     private bool MatchesResultFilter(SearchResultItem item) => ResultFilter switch
     {
-        SearchResultFilter.FilesAndFolders => item.Kind is SearchResultKind.File or SearchResultKind.Folder,
-        SearchResultFilter.Apps => item.Kind == SearchResultKind.File &&
-                                   FileCategoryHelper.Categorize(item.Title) == FileCategory.App,
+        SearchResultFilter.FilesAndFolders => (item.Kind is SearchResultKind.File or SearchResultKind.Folder) &&
+                                             !item.IsApplication,
+        SearchResultFilter.Apps => item.Kind == SearchResultKind.File && item.IsApplication,
         SearchResultFilter.Images => item.Kind == SearchResultKind.File &&
                                      FileCategoryHelper.Categorize(item.Title) == FileCategory.Image,
         SearchResultFilter.Documents => item.Kind == SearchResultKind.File &&

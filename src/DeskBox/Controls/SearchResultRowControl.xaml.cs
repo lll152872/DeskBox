@@ -177,8 +177,21 @@ public sealed partial class SearchResultRowControl : UserControl
         Bindings.Update();
         TitleText.Text = GetCleanDisplayTitle(item);
         ApplyTitleTypography(item);
+        ApplySectionHeader(item);
         RefreshIconVisuals();
         RefreshQuickActionsVisibility();
+    }
+
+    /// <summary>
+    /// Shows the section caption ("应用" / "文件") above this row when the view model marked
+    /// it as the first item of a section, and hides it for every other row.
+    /// </summary>
+    private void ApplySectionHeader(SearchResultItem? item)
+    {
+        string? header = item?.SectionHeader;
+        bool hasHeader = !string.IsNullOrWhiteSpace(header);
+        SectionHeaderText.Text = hasHeader ? header : string.Empty;
+        SectionHeaderText.Visibility = hasHeader ? Visibility.Visible : Visibility.Collapsed;
     }
 
     internal void ConfigureRowPresentation(string? highlightQuery)

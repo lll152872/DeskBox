@@ -142,6 +142,33 @@ public static class FileCategoryHelper
     private static readonly System.Collections.Frozen.FrozenSet<string>.AlternateLookup<ReadOnlySpan<char>> s_archiveExtensionsLookup =
         s_archiveExtensions.GetAlternateLookup<ReadOnlySpan<char>>();
 
+    /// <summary>
+    /// Extensions treated as launchable applications. Kept deliberately narrow: a result is
+    /// an "app" only when it is an executable or a shell shortcut, so scripts, installers and
+    /// documents never bleed into the application section.
+    /// </summary>
+    private static readonly System.Collections.Frozen.FrozenSet<string> s_applicationExtensions =
+        System.Collections.Frozen.FrozenSet.ToFrozenSet(
+        [
+            ".exe", ".lnk"
+        ],
+        StringComparer.OrdinalIgnoreCase);
+    private static readonly System.Collections.Frozen.FrozenSet<string>.AlternateLookup<ReadOnlySpan<char>> s_applicationExtensionsLookup =
+        s_applicationExtensions.GetAlternateLookup<ReadOnlySpan<char>>();
+
+    /// <summary>
+    /// True when the file name is a launchable application (.exe / .lnk). Everything else,
+    /// including documents, archives and folders, belongs to the file section.
+    /// </summary>
+    public static bool IsApplicationFileName(ReadOnlySpan<char> fileName)
+    {
+        ReadOnlySpan<char> extension = Path.GetExtension(fileName);
+        return !extension.IsEmpty && s_applicationExtensionsLookup.Contains(extension);
+    }
+
+    public static bool IsApplicationFileName(string? fileName) =>
+        !string.IsNullOrEmpty(fileName) && IsApplicationFileName(fileName.AsSpan());
+
     public static FileCategory Categorize(string fileName)
     {
         ReadOnlySpan<char> extension = Path.GetExtension(fileName.AsSpan());
@@ -263,6 +290,18 @@ public sealed class SearchResultItem
     /// <summary>Whether this action item is a low-priority fallback suggestion (such as fallback web search).</summary>
     public bool IsFallback { get; init; }
 
+    /// <summary>
+    /// True when this file result is a launchable application (.exe / .lnk). Applications are
+    /// kept in their own section and never mixed into the document/file section.
+    /// </summary>
+    public bool IsApplication { get; init; }
+
+    /// <summary>
+    /// Caption rendered above this row when it heads a new result section (for example "应用"
+    /// or "文件"). Null for every other row. Stamped by the view model during tab rebuild.
+    /// </summary>
+    public string? SectionHeader { get; set; }
+
     /// <summary>Memoized canonical identity key computed from immutable init properties.</summary>
     internal string? CachedIdentityKey { get; set; }
 }
@@ -276,6 +315,12 @@ public sealed class SearchResultGroup
     public required string DisplayName { get; init; }
     public required IReadOnlyList<SearchResultItem> Items { get; init; }
     public int TotalCount { get; init; }
+
+    /// <summary>
+    /// True for the application section (.exe / .lnk). Applications share
+    /// <see cref="SearchResultKind.File"/> with documents but are grouped separately.
+    /// </summary>
+    public bool IsApplicationSection { get; init; }
 }
 
 /// <summary>

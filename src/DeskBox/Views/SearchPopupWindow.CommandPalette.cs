@@ -1026,8 +1026,7 @@ public sealed partial class SearchPopupWindow
             return _localizationService.T("Search.CmdBar.SearchWeb");
         }
 
-        if (item.Kind == SearchResultKind.File &&
-            FileCategoryHelper.Categorize(item.Title) == FileCategory.App)
+        if (item.Kind == SearchResultKind.File && item.IsApplication)
         {
             return _localizationService.T("Search.CmdBar.Run");
         }

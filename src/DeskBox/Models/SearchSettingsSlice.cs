@@ -403,9 +403,9 @@ public sealed class SearchSettingsSlice
     public static bool MatchesCategory(SearchResultItem item, string categoryId) => categoryId switch
     {
         CategoryAll => true,
-        CategoryApp => item.Kind == SearchResultKind.File &&
-                       FileCategoryHelper.Categorize(item.Title) == FileCategory.App,
-        CategoryFile => item.Kind is SearchResultKind.File or SearchResultKind.Folder,
+        CategoryApp => item.Kind == SearchResultKind.File && item.IsApplication,
+        CategoryFile => (item.Kind is SearchResultKind.File or SearchResultKind.Folder) &&
+                        !item.IsApplication,
         CategoryFolder => item.Kind == SearchResultKind.Folder,
         CategoryImage => item.Kind == SearchResultKind.File &&
                          FileCategoryHelper.Categorize(item.Title) == FileCategory.Image,

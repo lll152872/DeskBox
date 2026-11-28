@@ -241,10 +241,9 @@ internal static class SearchQuerySyntaxParser
     {
         SearchInlineScope.None => true,
         SearchInlineScope.Apps =>
-            item.Kind == SearchResultKind.File &&
-            FileCategoryHelper.Categorize(item.Title) == FileCategory.App,
+            item.Kind == SearchResultKind.File && item.IsApplication,
         SearchInlineScope.Files =>
-            item.Kind is SearchResultKind.File or SearchResultKind.Folder,
+            (item.Kind is SearchResultKind.File or SearchResultKind.Folder) && !item.IsApplication,
         SearchInlineScope.Folders =>
             item.Kind == SearchResultKind.Folder,
         SearchInlineScope.Images =>

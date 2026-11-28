@@ -832,6 +832,8 @@ public sealed class EverythingSearchService : IDisposable, ISearchConnectionClie
                 DetailPath = fullPath,
                 FileSize = entry.IsFolder ? null : entry.FileSize,
                 ModifiedAt = modified,
+                IsApplication = !entry.IsFolder &&
+                                FileCategoryHelper.IsApplicationFileName(entry.FileName),
                 RelevanceScore = entry.FileName.Length == 0
                     ? 0
                     : ComputeRelevanceCore(entry.FileName, in preparedRanking, fullPath)

@@ -190,8 +190,7 @@ internal static class SearchResultRanker
             _ => 0
         };
 
-        if (item.Kind == SearchResultKind.File &&
-            FileCategoryHelper.Categorize(item.Title) == FileCategory.App)
+        if (item.IsApplication)
         {
             score += 3;
         }

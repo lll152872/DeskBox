@@ -754,6 +754,7 @@ public sealed class SearchEngineService : IDisposable
                 Title = candidate.Title,
                 Subtitle = candidate.Subtitle ?? Path.GetDirectoryName(candidate.DetailPath),
                 DetailPath = candidate.DetailPath,
+                IsApplication = true,
                 RelevanceScore = relevance
             });
         }
@@ -2576,6 +2577,42 @@ public sealed class SearchEngineService : IDisposable
 
         foreach (var (kind, displayName) in groupOrder)
         {
+            if (kind == SearchResultKind.File)
+            {
+                // Applications (.exe / .lnk) and documents are reported as two distinct
+                // sections so the view never has to guess which bucket a file belongs to.
+                var applications = rankedResults
+                    .Where(r => r.Kind == SearchResultKind.File && r.IsApplication)
+                    .ToList();
+                if (applications.Count > 0)
+                {
+                    groups.Add(new SearchResultGroup
+                    {
+                        Kind = SearchResultKind.File,
+                        DisplayName = _localizationService.T("Search.Tab.App"),
+                        Items = applications,
+                        TotalCount = applications.Count,
+                        IsApplicationSection = true
+                    });
+                }
+
+                var files = rankedResults
+                    .Where(r => r.Kind == SearchResultKind.File && !r.IsApplication)
+                    .ToList();
+                if (files.Count > 0)
+                {
+                    groups.Add(new SearchResultGroup
+                    {
+                        Kind = SearchResultKind.File,
+                        DisplayName = displayName,
+                        Items = files,
+                        TotalCount = files.Count
+                    });
+                }
+
+                continue;
+            }
+
             var items = rankedResults
                 .Where(r => r.Kind == kind)
                 .ToList();

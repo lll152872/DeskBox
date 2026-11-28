@@ -42,19 +42,9 @@ jobs:
           cache: true
           cache-dependency-path: '**/packages.lock.json'
 
-      # 主构建把 rust / qjs 产物写到 obj 下的自定义目录（见 DeskBox.csproj 的
-      # DeskBoxRustNativeCargoTargetDir / DeskBoxQjsIntermediateDir）。缓存整个
-      # 中间目录后，MSBuild 的 Inputs/Outputs 增量判定直接命中，跳过 cargo 与
-      # C 编译器调用。key 覆盖所有 native 源与构建脚本，源码变更即失效。
-      - name: Cache rust/qjs native build outputs
-        uses: actions/cache@v4
-        with:
-          path: |
-            src/DeskBox/obj/rust-native
-            src/DeskBox/obj/qjs-native
-          key: native-obj-${{ runner.os }}-${{ hashFiles('native/**', 'rust-toolchain.toml', 'scripts/build-rust-native.ps1', 'scripts/build-rust-thumbnail-proxy.ps1', 'scripts/build-qjs-native.ps1', 'scripts/native-pe-contract.ps1', 'scripts/rust-arm64-msvc-environment.ps1') }}
-          restore-keys: |
-            native-obj-${{ runner.os }}-
+      # 暂不缓存 obj 下的 rust/qjs 产物：缓存恢复的 deskbox_native.dll /
+      # deskbox_qjs.dll 疑似导致 testhost 启动即崩溃（"Test host process crashed"）。
+      # 先分离变量，确认 --no-build 本身没问题后再决定是否重新加缓存。
 
       - name: Restore
         shell: pwsh
@@ -69,11 +59,36 @@ jobs:
         run: |
           dotnet build .\tests\DeskBox.Tests\DeskBox.Tests.csproj --configuration Release --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -v:minimal
 
+      # testhost 崩溃时的第一嫌疑是原生负载，先把实际落盘的 dll 打出来。
+      - name: Verify native payload
+        shell: pwsh
+        run: |
+          $dir = ".\tests\DeskBox.Tests\bin\x64\Release\net10.0-windows10.0.22621.0\win-x64"
+          if (-not (Test-Path $dir)) { throw "test output dir missing: $dir" }
+          Get-ChildItem $dir -Filter "deskbox_*.dll" |
+            Select-Object Name, Length, LastWriteTime |
+            Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+          Get-ChildItem $dir -Filter "QuickJS*" |
+            Select-Object Name, Length |
+            Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+
       # --no-build: 编译已在 Build 步骤完成，测试项目及其引用的 DeskBox / Updater
-      # 不再二次求值。--blame-hang: 有测试卡住时 5 分钟内报出测试名并终止，
-      # 不再让整个步骤干等到 timeout（dump 关闭，只留 Sequence 文件）。
+      # 不再二次求值。--blame-hang: 有测试卡住时 5 分钟内报出测试名并终止。
+      # --diag: 记录 testhost 启动与逐测试事件，崩溃时可定位。
       - name: Test
         timeout-minutes: 20
         shell: pwsh
         run: |
-          dotnet test .\tests\DeskBox.Tests\DeskBox.Tests.csproj --configuration Release --no-build --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -p:WindowsAppSdkBootstrapInitialize=false --blame-hang --blame-hang-timeout 300s --blame-hang-dump-type none --logger "trx;LogFileName=test-results.trx" -v:minimal
+          dotnet test .\tests\DeskBox.Tests\DeskBox.Tests.csproj --configuration Release --no-build --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -p:WindowsAppSdkBootstrapInitialize=false --blame-hang --blame-hang-timeout 240s --blame-hang-dump-type none --diag "$env:RUNNER_TEMP\vstest.log" --logger "trx;LogFileName=test-results.trx" -v:minimal
+
+      - name: Test diagnostics
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem "$env:RUNNER_TEMP\vstest*.log" -ErrorAction SilentlyContinue |
+            ForEach-Object {
+              "=== $($_.Name) (last 60 lines) ==="
+              Get-Content $_.FullName -Tail 60
+            }
+          Get-ChildItem "$env:GITHUB_WORKSPACE\tests\DeskBox.Tests\TestResults" -Recurse -ErrorAction SilentlyContinue |
+            Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 200 | Write-Host

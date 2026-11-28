@@ -1891,6 +1891,7 @@
   "Search.Action.NewNote": "Neue Notiz",
   "Search.Action.OpenSettings": "Einstellungen öffnen",
   "Search.Action.ToggleWidgets": "Alle Widgets ein/ausblenden",
+  "Search.Action.ToggleDesktopIcons": "Desktopsymbole aus-/einblenden",
   "Search.Action.ToggleTheme": "Design wechseln",
   "Search.Recommend.StartMenu": "Startmenü",
   "Search.Section.RecentSearches": "Letzte Suchanfragen",

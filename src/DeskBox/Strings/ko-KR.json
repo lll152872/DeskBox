@@ -1891,6 +1891,7 @@
   "Search.Action.NewNote": "새 메모",
   "Search.Action.OpenSettings": "설정 열기",
   "Search.Action.ToggleWidgets": "모든 위젯 표시/숨기기",
+  "Search.Action.ToggleDesktopIcons": "바탕 화면 아이콘 숨기기/표시",
   "Search.Action.ToggleTheme": "테마 전환",
   "Search.Recommend.StartMenu": "시작 메뉴",
   "Search.Section.RecentSearches": "최근 검색",

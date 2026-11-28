@@ -2494,6 +2494,9 @@ public sealed partial class SearchPopupViewModel : ObservableObject, IDisposable
             case "toggle-widgets":
                 ActionRequested?.Invoke(this, "toggle-widgets");
                 break;
+            case "toggle-desktop-icons":
+                ActionRequested?.Invoke(this, "toggle-desktop-icons");
+                break;
             case "toggle-theme":
                 ActionRequested?.Invoke(this, "toggle-theme");
                 break;

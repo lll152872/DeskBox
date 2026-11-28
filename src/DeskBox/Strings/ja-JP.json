@@ -1891,6 +1891,7 @@
   "Search.Action.NewNote": "新規メモ",
   "Search.Action.OpenSettings": "設定を開く",
   "Search.Action.ToggleWidgets": "すべてのウィジェットを表示/非表示",
+  "Search.Action.ToggleDesktopIcons": "デスクトップアイコンを非表示/表示",
   "Search.Action.ToggleTheme": "テーマを切り替え",
   "Search.Recommend.StartMenu": "スタートメニュー",
   "Search.Section.RecentSearches": "最近の検索",

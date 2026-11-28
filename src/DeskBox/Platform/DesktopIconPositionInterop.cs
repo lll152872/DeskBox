@@ -1232,9 +1232,63 @@ internal static unsafe partial class DesktopIconPositionInterop
         return Win32Helper.IsWindowVisible(editHwnd);
     }
 
-    private static nint FindVerifiedDesktopListViewHwnd()
+    /// <summary>
+    /// Reports whether the real Explorer desktop icon list view is currently visible.
+    /// Returns false when the desktop host window cannot be located.
+    /// </summary>
+    internal static bool TryGetDesktopIconsVisible(out bool visible)
     {
-        IntPtr shellWindow = Win32Helper.GetShellWindow();
+        visible = true;
+        try
+        {
+            nint listViewHwnd = FindVerifiedDesktopListViewHwnd();
+            if (listViewHwnd == 0)
+            {
+                return false;
+            }
+
+            visible = Win32Helper.IsWindowVisible(listViewHwnd);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Hides or shows the real Explorer desktop icon surface. When hidden, DeskBox owns the
+    /// desktop visually and renders its own layer instead of the native icon grid.
+    /// </summary>
+    internal static bool TrySetDesktopIconsVisible(bool visible)
+    {
+        try
+        {
+            nint listViewHwnd = FindVerifiedDesktopListViewHwnd();
+            if (listViewHwnd == 0)
+            {
+                return false;
+            }
+
+            if (Win32Helper.IsWindowVisible(listViewHwnd) == visible)
+            {
+                return true;
+            }
+
+            Win32Helper.ShowWindow(listViewHwnd, visible ? SwShow : SwHide);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private const int SwHide = 0;
+    private const int SwShow = 5;
+
+    private static nint FindVerifiedDesktopListViewHwnd()
+    {        IntPtr shellWindow = Win32Helper.GetShellWindow();
         uint shellProcessId = 0;
         if (shellWindow != IntPtr.Zero)
         {

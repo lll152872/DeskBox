@@ -1891,6 +1891,7 @@
   "Search.Action.NewNote": "Новая заметка",
   "Search.Action.OpenSettings": "Открыть настройки",
   "Search.Action.ToggleWidgets": "Показать/скрыть все виджеты",
+  "Search.Action.ToggleDesktopIcons": "Скрыть/показать значки рабочего стола",
   "Search.Action.ToggleTheme": "Переключить тему",
   "Search.Recommend.StartMenu": "Искать из меню «Пуск»",
   "Search.Section.RecentSearches": "Недавние поиски",

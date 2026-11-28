@@ -1891,6 +1891,7 @@
   "Search.Action.NewNote": "新建随记",
   "Search.Action.OpenSettings": "打开设置",
   "Search.Action.ToggleWidgets": "显示/隐藏所有格子",
+  "Search.Action.ToggleDesktopIcons": "隐藏/显示桌面图标",
   "Search.Action.ToggleTheme": "切换主题",
   "Search.Recommend.StartMenu": "开始菜单",
   "Search.Section.RecentSearches": "最近搜索",

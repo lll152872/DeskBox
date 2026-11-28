@@ -1891,6 +1891,7 @@
   "Search.Action.NewNote": "Nouvelle remarque",
   "Search.Action.OpenSettings": "Ouvrir les paramètres",
   "Search.Action.ToggleWidgets": "Afficher/Masquer tous les widgets",
+  "Search.Action.ToggleDesktopIcons": "Masquer/afficher les icônes du bureau",
   "Search.Action.ToggleTheme": "Basculer le thème",
   "Search.Recommend.StartMenu": "Rechercher depuis le menu Démarrer",
   "Search.Section.RecentSearches": "Recherches récentes",

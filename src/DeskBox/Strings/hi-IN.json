@@ -1891,6 +1891,7 @@
   "Search.Action.NewNote": "नया नोट",
   "Search.Action.OpenSettings": "सेटिंग्स खोलें",
   "Search.Action.ToggleWidgets": "सभी विजेट दिखाएँ/छिपाएँ",
+  "Search.Action.ToggleDesktopIcons": "डेस्कटॉप आइकन छिपाएँ/दिखाएँ",
   "Search.Action.ToggleTheme": "थीम टॉगल करें",
   "Search.Recommend.StartMenu": "स्टार्ट मेनू से खोजें",
   "Search.Section.RecentSearches": "हाल की खोजें",

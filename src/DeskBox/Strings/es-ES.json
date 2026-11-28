@@ -1891,6 +1891,7 @@
   "Search.Action.NewNote": "Nueva nota",
   "Search.Action.OpenSettings": "Abrir configuración",
   "Search.Action.ToggleWidgets": "Mostrar/ocultar todos los widgets",
+  "Search.Action.ToggleDesktopIcons": "Ocultar/mostrar iconos del escritorio",
   "Search.Action.ToggleTheme": "Alternar tema",
   "Search.Recommend.StartMenu": "Menú Inicio",
   "Search.Section.RecentSearches": "Búsquedas recientes",

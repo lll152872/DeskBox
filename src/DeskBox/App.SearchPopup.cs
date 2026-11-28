@@ -267,6 +267,10 @@ public partial class App
                 await ToggleTrayWidgetsAsync("action-command");
                 break;
 
+            case "toggle-desktop-icons":
+                DesktopIconVisibilityService.Toggle();
+                break;
+
             case "toggle-theme":
                 ToggleTheme();
                 break;

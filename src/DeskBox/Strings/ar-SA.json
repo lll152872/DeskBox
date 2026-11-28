@@ -1891,6 +1891,7 @@
   "Search.Action.NewNote": "ملاحظة جديدة",
   "Search.Action.OpenSettings": "افتح الإعدادات",
   "Search.Action.ToggleWidgets": "إظهار/إخفاء جميع الأدوات",
+  "Search.Action.ToggleDesktopIcons": "إخفاء/إظهار أيقونات سطح المكتب",
   "Search.Action.ToggleTheme": "تبديل السمة",
   "Search.Recommend.StartMenu": "البحث من قائمة ابدأ",
   "Search.Section.RecentSearches": "عمليات البحث الأخيرة",

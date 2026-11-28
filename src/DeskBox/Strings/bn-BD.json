@@ -1891,6 +1891,7 @@
   "Search.Action.NewNote": "নতুন নোট",
   "Search.Action.OpenSettings": "সেটিংস খুলুন",
   "Search.Action.ToggleWidgets": "সমস্ত উইজেট দেখান/লুকান",
+  "Search.Action.ToggleDesktopIcons": "ডেস্কটপ আইকন লুকান/দেখান",
   "Search.Action.ToggleTheme": "থিম টগল করুন",
   "Search.Recommend.StartMenu": "স্টার্ট মেনু",
   "Search.Section.RecentSearches": "সাম্প্রতিক অনুসন্ধান",

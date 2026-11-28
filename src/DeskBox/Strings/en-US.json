@@ -1891,6 +1891,7 @@
   "Search.Action.NewNote": "New Note",
   "Search.Action.OpenSettings": "Open Settings",
   "Search.Action.ToggleWidgets": "Show/hide all widgets",
+  "Search.Action.ToggleDesktopIcons": "Hide/show desktop icons",
   "Search.Action.ToggleTheme": "Toggle theme",
   "Search.Recommend.StartMenu": "Start menu",
   "Search.Section.RecentSearches": "Recent searches",

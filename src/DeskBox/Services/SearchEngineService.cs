@@ -2350,6 +2350,7 @@ public sealed class SearchEngineService : IDisposable
         }
         actions.Add(("open-settings", "Search.Action.OpenSettings", "\uE713"));
         actions.Add(("toggle-widgets", "Search.Action.ToggleWidgets", "\uE8A5"));
+        actions.Add(("toggle-desktop-icons", "Search.Action.ToggleDesktopIcons", "\uE7F4"));
         actions.Add(("toggle-theme", "Search.Action.ToggleTheme", "\uE793"));
 
         bool listAllCommands = parsed.Scope == SearchInlineScope.Commands &&

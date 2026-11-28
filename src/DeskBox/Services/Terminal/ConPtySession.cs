@@ -191,11 +191,11 @@ internal sealed class ConPtySession : IAsyncDisposable
             if (!ConPtyNativeMethods.CreateProcess(
                     null,
                     (char*)commandLineBuffer,
-                    null,
-                    null,
+                    0,
+                    0,
                     false,
                     ConPtyNativeMethods.ExtendedStartupInfoPresent,
-                    null,
+                    0,
                     (char*)workingDirectoryBuffer,
                     ref startupInfo,
                     out ConPtyNativeMethods.ProcessInformation processInformation))

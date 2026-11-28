@@ -1022,7 +1022,13 @@ internal sealed class TerminalBuffer
                 end--;
             }
 
-            builder.Append(new string(line, 0, end).TrimEnd());
+            var characters = new char[end];
+            for (int x = 0; x < end; x++)
+            {
+                characters[x] = line[x].Character;
+            }
+
+            builder.Append(characters);
             if (y < Rows - 1)
             {
                 builder.Append('\n');

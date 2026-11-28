@@ -6,6 +6,13 @@ on:
     branches:
       - local-ci
 
+env:
+  DOTNET_NOLOGO: 1
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
+  NUGET_XMLDOC_MODE: skip
+  CARGO_TERM_COLOR: always
+
 jobs:
   build-test:
     name: Build and test (fork)
@@ -14,8 +21,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        # 无 git 历史依赖（版本号不来自 git describe），shallow clone 足够。
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+
+      # cargo test 与后续 MSBuild 里的 rust release 构建是两个不同 profile /
+      # 不同 target dir，各自独立缓存。rust-cache 只覆盖 native/target + registry。
+      - name: Cache cargo (native workspace)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
 
       - name: Rust native unit tests
         run: cargo test --manifest-path native/Cargo.toml --locked
@@ -24,20 +39,37 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.404
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      # 主构建把 rust / qjs 产物写到 obj 下的自定义目录（见 DeskBox.csproj 的
+      # DeskBoxRustNativeCargoTargetDir / DeskBoxQjsIntermediateDir）。缓存整个
+      # 中间目录后，MSBuild 的 Inputs/Outputs 增量判定直接命中，跳过 cargo 与
+      # C 编译器调用。key 覆盖所有 native 源与构建脚本，源码变更即失效。
+      - name: Cache rust/qjs native build outputs
+        uses: actions/cache@v4
+        with:
+          path: |
+            src/DeskBox/obj/rust-native
+            src/DeskBox/obj/qjs-native
+          key: native-obj-${{ runner.os }}-${{ hashFiles('native/**', 'rust-toolchain.toml', 'scripts/build-rust-native.ps1', 'scripts/build-rust-thumbnail-proxy.ps1', 'scripts/build-qjs-native.ps1', 'scripts/native-pe-contract.ps1', 'scripts/rust-arm64-msvc-environment.ps1') }}
+          restore-keys: |
+            native-obj-${{ runner.os }}-
 
       - name: Restore
         shell: pwsh
         run: |
           dotnet restore .\DeskBox.sln --locked-mode -p:Platform=x64 -p:RuntimeIdentifier=win-x64
 
+      # 构建整个 solution（含测试项目），让 Test 能 --no-build 直接跑，避免测试
+      # 项目及其引用的 DeskBox / Updater 被二次求值编译。
       - name: Build
         shell: pwsh
         run: |
-          dotnet build .\src\DeskBox\DeskBox.csproj --configuration Release --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -v:minimal
+          dotnet build .\DeskBox.sln --configuration Release --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -v:minimal
 
       - name: Test
-        timeout-minutes: 15
+        timeout-minutes: 20
         shell: pwsh
         run: |
-          dotnet test .\tests\DeskBox.Tests\DeskBox.Tests.csproj --configuration Release --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -p:WindowsAppSdkBootstrapInitialize=false --logger "trx;LogFileName=test-results.trx" -v:minimal
-
+          dotnet test .\tests\DeskBox.Tests\DeskBox.Tests.csproj --configuration Release --no-build --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -p:WindowsAppSdkBootstrapInitialize=false --logger "trx;LogFileName=test-results.trx" -v:minimal

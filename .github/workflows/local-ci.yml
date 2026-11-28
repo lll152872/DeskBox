@@ -69,8 +69,11 @@ jobs:
         run: |
           dotnet build .\tests\DeskBox.Tests\DeskBox.Tests.csproj --configuration Release --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -v:minimal
 
+      # --no-build: 编译已在 Build 步骤完成，测试项目及其引用的 DeskBox / Updater
+      # 不再二次求值。--blame-hang: 有测试卡住时 5 分钟内报出测试名并终止，
+      # 不再让整个步骤干等到 timeout（dump 关闭，只留 Sequence 文件）。
       - name: Test
         timeout-minutes: 20
         shell: pwsh
         run: |
-          dotnet test .\tests\DeskBox.Tests\DeskBox.Tests.csproj --configuration Release --no-build --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -p:WindowsAppSdkBootstrapInitialize=false --logger "trx;LogFileName=test-results.trx" -v:minimal
+          dotnet test .\tests\DeskBox.Tests\DeskBox.Tests.csproj --configuration Release --no-build --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -p:WindowsAppSdkBootstrapInitialize=false --blame-hang --blame-hang-timeout 300s --blame-hang-dump-type none --logger "trx;LogFileName=test-results.trx" -v:minimal

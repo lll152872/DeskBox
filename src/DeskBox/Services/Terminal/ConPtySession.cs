@@ -66,8 +66,8 @@ internal sealed class ConPtySession : IAsyncDisposable
             throw new PlatformNotSupportedException("ConPTY requires Windows 10 1809 or later.");
         }
 
-        short safeColumns = (short)Math.Clamp(columns, 20, 500);
-        short safeRows = (short)Math.Clamp(rows, 5, 300);
+        short safeColumns = (short)Math.Clamp((int)columns, 20, 500);
+        short safeRows = (short)Math.Clamp((int)rows, 5, 300);
         var session = new ConPtySession(safeColumns, safeRows);
         session.StartCore(commandLine, workingDirectory);
         return session;
@@ -189,13 +189,13 @@ internal sealed class ConPtySession : IAsyncDisposable
         try
         {
             if (!ConPtyNativeMethods.CreateProcess(
-                    0,
+                    null,
                     (char*)commandLineBuffer,
-                    0,
-                    0,
+                    null,
+                    null,
                     false,
                     ConPtyNativeMethods.ExtendedStartupInfoPresent,
-                    0,
+                    null,
                     (char*)workingDirectoryBuffer,
                     ref startupInfo,
                     out ConPtyNativeMethods.ProcessInformation processInformation))
@@ -318,8 +318,8 @@ internal sealed class ConPtySession : IAsyncDisposable
 
     public void Resize(short columns, short rows)
     {
-        short safeColumns = (short)Math.Clamp(columns, 20, 500);
-        short safeRows = (short)Math.Clamp(rows, 5, 300);
+        short safeColumns = (short)Math.Clamp((int)columns, 20, 500);
+        short safeRows = (short)Math.Clamp((int)rows, 5, 300);
         if (_disposed ||
             _pseudoConsole == 0 ||
             (safeColumns == _columns && safeRows == _rows))

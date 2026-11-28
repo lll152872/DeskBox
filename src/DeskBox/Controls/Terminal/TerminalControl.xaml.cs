@@ -34,7 +34,7 @@ public sealed partial class TerminalControl : UserControl
     private readonly List<TextBlock> _rowBlocks = [];
 
     private ConPtySession? _session;
-    private DispatcherQueueTimer? _cursorTimer;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _cursorTimer;
     private bool _renderQueued;
     private bool _cursorOn = true;
     private bool _suppressInputEcho;

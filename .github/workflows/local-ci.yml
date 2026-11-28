@@ -1,0 +1,49 @@
+name: Local CI (fork)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - local-ci
+
+jobs:
+  build-test:
+    name: Build and test (fork)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Rust native unit tests
+        run: cargo test --manifest-path native/Cargo.toml --locked
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.404
+
+      - name: Restore
+        shell: pwsh
+        run: |
+          dotnet restore .\DeskBox.sln --locked-mode -p:Platform=x64 -p:RuntimeIdentifier=win-x64
+
+      - name: Build
+        shell: pwsh
+        run: |
+          dotnet build .\src\DeskBox\DeskBox.csproj --configuration Release --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -v:minimal
+
+      - name: Test
+        timeout-minutes: 15
+        shell: pwsh
+        run: |
+          dotnet test .\tests\DeskBox.Tests\DeskBox.Tests.csproj --configuration Release --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -p:WindowsAppSdkBootstrapInitialize=false --logger "trx;LogFileName=test-results.trx" -v:minimal
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: tests/DeskBox.Tests/TestResults/**/*.trx

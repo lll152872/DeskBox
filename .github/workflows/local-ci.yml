@@ -61,12 +61,13 @@ jobs:
         run: |
           dotnet restore .\DeskBox.sln --locked-mode -p:Platform=x64 -p:RuntimeIdentifier=win-x64
 
-      # 构建整个 solution（含测试项目），让 Test 能 --no-build 直接跑，避免测试
-      # 项目及其引用的 DeskBox / Updater 被二次求值编译。
+      # 构建测试项目（ProjectReference 会连带编译 DeskBox 与 Updater），让 Test 能
+      # --no-build 直接跑，避免二次求值编译。
+      # 不能写成 DeskBox.sln：SDK 禁止对 solution 指定 RuntimeIdentifier（NETSDK1134）。
       - name: Build
         shell: pwsh
         run: |
-          dotnet build .\DeskBox.sln --configuration Release --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -v:minimal
+          dotnet build .\tests\DeskBox.Tests\DeskBox.Tests.csproj --configuration Release --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -v:minimal
 
       - name: Test
         timeout-minutes: 20

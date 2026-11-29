@@ -139,3 +139,6 @@ native/prebuilt/
 # Python bytecode cache (scripts run locally)
 __pycache__/
 *.pyc
+
+# 本地临时产物（AGENTS.md 约定放 tmp/）
+/tmp/

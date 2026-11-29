@@ -57,6 +57,33 @@ public partial class App
         OpenSearchPopupCore(query);
     }
 
+    /// <summary>
+    /// Desktop type-to-search entry point. Shows the popup through the normal path first
+    /// (so it enters at recommendation height) and only then types the character; see
+    /// <see cref="DeskBox.Views.SearchPopupWindow.AppendDesktopTypedCharacter"/> for why
+    /// the order matters.
+    /// </summary>
+    internal void TypeIntoSearchPopupFromDesktop(char character)
+    {
+        if (!UiDispatcherQueue.HasThreadAccess)
+        {
+            UiDispatcherQueue.TryEnqueue(() => TypeIntoSearchPopupFromDesktop(character));
+            return;
+        }
+
+        if (_searchPopupWindow is { IsPopupVisible: true } live)
+        {
+            live.AppendDesktopTypedCharacter(character);
+            return;
+        }
+
+        OpenSearchPopupCore(initialQuery: null);
+        if (_searchPopupWindow is { } popup)
+        {
+            popup.AppendDesktopTypedCharacter(character);
+        }
+    }
+
     private void OpenSearchPopupCore(string? initialQuery)
     {
         EnsureSearchServices();

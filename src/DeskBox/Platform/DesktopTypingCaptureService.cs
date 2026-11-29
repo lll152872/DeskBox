@@ -182,9 +182,9 @@ internal static class DesktopTypingCaptureService
         }
 
         Interlocked.Exchange(ref s_handoffUntilTick, Environment.TickCount64 + HandoffWindowMs);
-        string text = character.Value.ToString();
-        queue.TryEnqueue(() => app.OpenSearchPopupWithQuery(text));
-        App.Log($"[DesktopTyping] Captured '{text}' with the shell desktop in the foreground.");
+        char captured = character.Value;
+        queue.TryEnqueue(() => app.TypeIntoSearchPopupFromDesktop(captured));
+        App.Log($"[DesktopTyping] Captured '{captured}' with the shell desktop in the foreground.");
         return true;
     }
 

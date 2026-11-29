@@ -136,4 +136,48 @@ public sealed partial class SearchPopupWindow
         Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(ToggleDesktopIconsButton, label);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ToggleDesktopIconsButton, label);
     }
+
+    /// <summary>
+    /// Appends a character typed at the desktop to the live query. Separate from
+    /// ShowPopupWithQuery on purpose: pre-filling before the first show makes the height
+    /// solver measure an empty result list and settle at search-row height (56px), so the
+    /// popup appears as an almost invisible strip. Showing first and typing after keeps
+    /// the normal recommendation-height entrance.
+    /// </summary>
+    internal void AppendDesktopTypedCharacter(char character)
+    {
+        if (!IsPopupVisible || _isWindowClosed)
+        {
+            return;
+        }
+
+        string current = SearchTextBox.Text ?? string.Empty;
+        _suppressScopeLatchTextChange = true;
+        try
+        {
+            SearchTextBox.Text = current + character;
+        }
+        finally
+        {
+            _suppressScopeLatchTextChange = false;
+        }
+
+        SearchTextBox.SelectionStart = SearchTextBox.Text.Length;
+        SearchTextBox.SelectionLength = 0;
+        TryLatchInlineScopeFromInput(SearchTextBox.Text);
+        _viewModel.Query = GetEffectivePopupQuery();
+        UpdatePanelVisibility();
+
+        // Results arrive asynchronously; re-measure once they land so the window grows
+        // with the list instead of staying at the pre-result height.
+        _ = DispatcherQueue.TryEnqueue(
+            Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+            () =>
+            {
+                if (IsPopupVisible && !_isWindowClosed)
+                {
+                    UpdatePopupDynamicBounds(forceWhenOpening: true);
+                }
+            });
+    }
 }

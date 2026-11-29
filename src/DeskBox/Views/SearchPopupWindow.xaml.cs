@@ -99,6 +99,18 @@ public sealed partial class SearchPopupWindow : Window, ISearchRecommendationGri
     private const uint WmClose = 0x0010;
     private const uint WmDestroy = 0x0002;
     private const uint WmDpiChanged = 0x02E0;
+    private const uint WmKeyDown = 0x0100;
+    private const uint WmSysKeyDown = 0x0104;
+    private const int VkEscape = 0x1B;
+
+    // Grace window for the routed ESC path. The popup HWND can hold Windows keyboard
+    // focus while no XAML element owns it (fast Alt+D re-toggle racing the hide
+    // storyboard), and in that state no routed KeyDown fires at all. The Win32
+    // fallback fires one dispatcher tick later and only dismisses when the routed
+    // handlers stayed silent inside this window.
+    private const int EscapeRoutedGraceMs = 300;
+    private long _lastRoutedEscapeTick;
+    private int _escapeFallbackPending;
     private static readonly UIntPtr PopupCloseWatcherSubclassId = new(0x5E4C);
     private static App? CurrentApp => App.Current as App;
     private readonly Win32Helper.SubclassProc _popupCloseWatcherProc;
@@ -198,6 +210,23 @@ public sealed partial class SearchPopupWindow : Window, ISearchRecommendationGri
             RemovePopupCloseWatcherSubclass();
             return destroyResult;
         }
+        else if (message == WmKeyDown || message == WmSysKeyDown)
+        {
+            // Windows can hand the popup HWND the keyboard while the XAML focus
+            // island ends up with no focused element. Routed KeyDown then never
+            // reaches RootGrid_KeyDown/SearchTextBox_KeyDown and the popup looks
+            // un-dismissable. Arm a single deferred fallback per burst; it stays
+            // silent whenever the routed path consumed the same ESC.
+            if ((int)wParam == VkEscape &&
+                IsPopupVisible &&
+                !_isWindowClosed &&
+                Interlocked.Exchange(ref _escapeFallbackPending, 1) == 0)
+            {
+                _ = DispatcherQueue.TryEnqueue(
+                    Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                    RunEscapeFallback);
+            }
+        }
         else if (message == WmDpiChanged)
         {
             IntPtr dpiResult = Win32Helper.DefSubclassProc(hWnd, message, wParam, lParam);
@@ -216,6 +245,67 @@ public sealed partial class SearchPopupWindow : Window, ISearchRecommendationGri
         }
 
         return Win32Helper.DefSubclassProc(hWnd, message, wParam, lParam);
+    }
+
+    /// <summary>
+    /// Last-resort ESC dismissal. Runs one dispatcher tick after the Win32 key message,
+    /// so a healthy routed KeyDown has already refreshed <see cref="_lastRoutedEscapeTick"/>.
+    /// Only dismisses when no routed handler consumed the key and no layered surface
+    /// (flyout, folder overlay, rename editor, edit mode) owns the dismissal.
+    /// </summary>
+    private void RunEscapeFallback()
+    {
+        Interlocked.Exchange(ref _escapeFallbackPending, 0);
+
+        if (!IsPopupVisible || _isWindowClosed)
+        {
+            return;
+        }
+
+        if (Environment.TickCount64 - Interlocked.Read(ref _lastRoutedEscapeTick) < EscapeRoutedGraceMs)
+        {
+            return;
+        }
+
+        if (HasOpenModalOrContextPopup() ||
+            RecommendationOverlays.IsAnyOverlayOpen ||
+            RecommendationOverlays.IsEditingFolderTitle ||
+            RecommendedAppsGrid.IsEditMode ||
+            _multiSelectedItems.Count > 0)
+        {
+            return;
+        }
+
+        App.Log("[Search] ESC fallback dismissing popup; routed key path did not run.");
+        HidePopup();
+    }
+
+    private void MarkRoutedEscapeHandled()
+    {
+        Interlocked.Exchange(ref _lastRoutedEscapeTick, Environment.TickCount64);
+    }
+
+    /// <summary>
+    /// Re-checks keyboard ownership right after a show. Fast Alt+D re-toggle can leave the
+    /// popup visible and in front while Windows keeps the foreground on another window, so
+    /// the first keystroke (usually ESC) is routed nowhere.
+    /// </summary>
+    private void EnsurePopupOwnsKeyboardFocus()
+    {
+        if (!IsPopupVisible || _isWindowClosed || _hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        if (Win32Helper.GetForegroundWindow() == _hwnd)
+        {
+            DeskBox.Helpers.TransientInputFocusGuard.FocusContentIsland(_hwnd);
+            return;
+        }
+
+        App.Log("[Search] Popup did not own the foreground after show; re-activating.");
+        DeskBox.Helpers.TransientInputFocusGuard.ActivateWindowAndFocusIsland(this, _hwnd);
+        _ = TryFocusSearchTextBoxForInput();
     }
 
     private void RemovePopupCloseWatcherSubclass()
@@ -374,6 +464,13 @@ public sealed partial class SearchPopupWindow : Window, ISearchRecommendationGri
         // the user works in another app.
         _pendingInitialSearchBoxFocus = true;
         DeskBox.Helpers.TransientInputFocusGuard.ActivateWindowAndFocusIsland(this, _hwnd);
+
+        // Re-assert keyboard ownership once the show has settled. The activation call
+        // above short-circuits when Windows already reports this HWND as foreground,
+        // which is exactly the fast re-toggle case where no XAML element holds focus.
+        _ = DispatcherQueue.TryEnqueue(
+            Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+            EnsurePopupOwnsKeyboardFocus);
 
         // Fluent entrance: quick scale + fade + rise, matching the Windows 11
         // menu/popup transition language.
@@ -1619,6 +1716,7 @@ public sealed partial class SearchPopupWindow : Window, ISearchRecommendationGri
         RecommendedAppsGrid.ApplyLocalizedStrings();
         RecommendationOverlays.ApplyLocalizedStrings();
         SyncEditRecommendationsButtonVisuals();
+        SyncToggleDesktopIconsButtonVisuals();
         ApplyLocalizedCommandPaletteStrings();
         ApplyLocalizedCategoryTabsStrings();
 
@@ -1766,6 +1864,7 @@ public sealed partial class SearchPopupWindow : Window, ISearchRecommendationGri
         // then hide popup.
         if (e.Key == Windows.System.VirtualKey.Escape)
         {
+            MarkRoutedEscapeHandled();
             if (_isManageTabsFlyoutOpen)
             {
                 ManageTabsFlyout.Hide();
@@ -2093,6 +2192,14 @@ public sealed partial class SearchPopupWindow : Window, ISearchRecommendationGri
         EditRecommendationsButton.Visibility = homeVisible && hasEntries
             ? Visibility.Visible
             : Visibility.Collapsed;
+
+        ToggleDesktopIconsButton.Visibility = homeVisible
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        if (homeVisible)
+        {
+            SyncToggleDesktopIconsButtonVisuals();
+        }
         if (!hasEntries && RecommendedAppsGrid.IsEditMode)
         {
             RecommendedAppsGrid.DisableEditMode();
@@ -2788,6 +2895,7 @@ public sealed partial class SearchPopupWindow : Window, ISearchRecommendationGri
         switch (e.Key)
         {
             case Windows.System.VirtualKey.Escape:
+                MarkRoutedEscapeHandled();
                 if (_isManageTabsFlyoutOpen)
                 {
                     ManageTabsFlyout.Hide();
@@ -3027,6 +3135,28 @@ public sealed partial class SearchPopupWindow : Window, ISearchRecommendationGri
     private void OpenSettingsButton_Click(object sender, RoutedEventArgs e)
     {
         _viewModel.InvokeAction("open-settings");
+    }
+
+    /// <summary>
+    /// Home-surface affordance for the shell desktop icon toggle. The same command
+    /// already exists as a search action ("hide/show desktop icons"), but it is only
+    /// reachable after typing a keyword — users who just want the native icons gone
+    /// never found it.
+    /// </summary>
+    private void ToggleDesktopIconsButton_Click(object sender, RoutedEventArgs e)
+    {
+        _ = DesktopIconVisibilityService.Toggle();
+        SyncToggleDesktopIconsButtonVisuals();
+    }
+
+    private void SyncToggleDesktopIconsButtonVisuals()
+    {
+        bool hidden = DesktopIconVisibilityService.IsHiddenByDeskBox;
+        string label = _localizationService.T("Search.Action.ToggleDesktopIcons");
+        ToggleDesktopIconsLabel.Text = label;
+        ToggleDesktopIconsIcon.Glyph = hidden ? "\uED1A" : "\uE7F4";
+        ToolTipService.SetToolTip(ToggleDesktopIconsButton, label);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ToggleDesktopIconsButton, label);
     }
 
     // ── Recommended apps: Win11 Start Menu single-click open, drag reorder, folder grouping & batch edit mode ──

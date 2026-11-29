@@ -1115,6 +1115,18 @@
                             <TextBlock x:Name="EditRecommendationsLabel"/>
                         </StackPanel>
                     </Button>
+                    <Button svc:Localized.AutomationNameKey="Search.Action.ToggleDesktopIcons"
+                            x:Name="ToggleDesktopIconsButton"
+                            Style="{StaticResource QuickButtonStyle}"
+                            Visibility="Collapsed"
+                            AllowFocusOnInteraction="False" IsTabStop="False"
+                            MinHeight="30" Padding="9,0"
+                            Click="ToggleDesktopIconsButton_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon x:Name="ToggleDesktopIconsIcon" Glyph="&#xE7F4;" FontSize="14"/>
+                            <TextBlock x:Name="ToggleDesktopIconsLabel"/>
+                        </StackPanel>
+                    </Button>
                     <Button svc:Localized.AutomationNameKey="Search.Action.OpenSettings" x:Name="OpenSettingsButton"
                             Style="{StaticResource QuickButtonStyle}"
                             MinHeight="30" Padding="9,0"

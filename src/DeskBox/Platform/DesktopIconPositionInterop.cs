@@ -1288,7 +1288,8 @@ internal static unsafe partial class DesktopIconPositionInterop
     private const int SwShow = 5;
 
     private static nint FindVerifiedDesktopListViewHwnd()
-    {        IntPtr shellWindow = Win32Helper.GetShellWindow();
+    {
+        IntPtr shellWindow = Win32Helper.GetShellWindow();
         uint shellProcessId = 0;
         if (shellWindow != IntPtr.Zero)
         {

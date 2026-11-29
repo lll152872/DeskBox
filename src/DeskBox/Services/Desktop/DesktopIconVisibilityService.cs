@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using DeskBox.Platform;
 
 namespace DeskBox.Services;
@@ -9,6 +10,9 @@ namespace DeskBox.Services;
 /// native icon surface, and shutdown restores it again. Hiding the shell's icon list view is an
 /// Explorer-side state change, so a crash with the icons hidden would otherwise leave the user
 /// with an empty desktop and no way back — the startup repair is what makes this safe.
+///
+/// Both hooks live here instead of App.xaml.cs on purpose: that file is pinned by the
+/// architecture guardrails (FrozenMegaSourceFiles), and this feature does not justify growing it.
 /// </summary>
 internal static class DesktopIconVisibilityService
 {
@@ -17,6 +21,24 @@ internal static class DesktopIconVisibilityService
 
     private static readonly object Gate = new();
     private static bool s_hiddenByDeskBox;
+    private static int s_exitHookInstalled;
+
+    /// <summary>
+    /// Startup repair. Runs before application code while the assembly module initializes, so a
+    /// previous session that died with the icons hidden can never strand the user.
+    /// </summary>
+    [ModuleInitializer]
+    internal static void InstallStartupRepair()
+    {
+        try
+        {
+            _ = DesktopIconPositionInterop.TrySetDesktopIconsVisible(visible: true);
+        }
+        catch
+        {
+            // Never let a shell probe break process start-up.
+        }
+    }
 
     /// <summary>True while DeskBox is the one hiding the native icon surface.</summary>
     internal static bool IsHiddenByDeskBox
@@ -36,6 +58,8 @@ internal static class DesktopIconVisibilityService
     /// </summary>
     internal static bool Toggle()
     {
+        EnsureExitHook();
+
         lock (Gate)
         {
             bool targetHidden = !s_hiddenByDeskBox;
@@ -69,20 +93,28 @@ internal static class DesktopIconVisibilityService
     }
 
     /// <summary>
-    /// Startup self-heal: unconditionally make the native icons visible so a session that died
-    /// while they were hidden can never strand the user on an empty desktop.
+    /// Restores the hidden state on process exit. Installed lazily on the first toggle so the
+    /// handler only exists in sessions that actually changed the desktop, and never depends on
+    /// the shutdown path in App.xaml.cs reaching this code.
     /// </summary>
-    internal static void EnsureVisibleOnStartup()
+    private static void EnsureExitHook()
     {
-        lock (Gate)
+        if (Interlocked.Exchange(ref s_exitHookInstalled, 1) != 0)
         {
-            s_hiddenByDeskBox = false;
+            return;
         }
 
-        if (DesktopIconPositionInterop.TrySetDesktopIconsVisible(visible: true))
+        AppDomain.CurrentDomain.ProcessExit += static (_, _) =>
         {
-            App.Log("[DesktopIcons] Startup repair ensured native desktop icons are visible.");
-        }
+            try
+            {
+                Restore();
+            }
+            catch
+            {
+                // Process exit must never fail because of a shell probe.
+            }
+        };
     }
 
     private static bool TryApply(bool targetHidden) =>

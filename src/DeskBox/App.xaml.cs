@@ -1485,16 +1485,6 @@ public partial class App : Application
                 // before the exclusion existed must not re-offer it.
                 await RecoveryOfferStore.ClearAsync();
             }
-
-            // The desktop icon hidden state lives in Explorer, not in this process: a session
-            // that died while the icons were hidden would otherwise start invisible forever.
-            await RunOptionalStartupStepAsync(
-                "desktop-icons-self-heal",
-                () =>
-                {
-                    DesktopIconVisibilityService.EnsureVisibleOnStartup();
-                    return Task.CompletedTask;
-                });
             bool hadSettingsBeforeStartup = File.Exists(Path.Combine(
                 DeskBoxDataPathService.Current.DataDirectory,
                 "settings.json"));
@@ -7291,17 +7281,6 @@ public partial class App : Application
 
     private async Task ShutdownApplicationOnUiCoreAsync()
     {
-        // Hiding the native desktop icons is an Explorer-side state change, so it has to be
-        // undone even when teardown fails or is skipped by a deadline.
-        try
-        {
-            DesktopIconVisibilityService.Restore();
-        }
-        catch (Exception ex)
-        {
-            Log($"[Shutdown] Desktop icon restore failed: {ex}");
-        }
-
         bool dependentTeardownCompleted = true;
         try
         {

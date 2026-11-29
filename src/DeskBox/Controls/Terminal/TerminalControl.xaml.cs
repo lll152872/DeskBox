@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using DeskBox.Services.Terminal;
 using Microsoft.UI.Dispatching;
@@ -77,7 +76,7 @@ public sealed partial class TerminalControl : UserControl
         StatusText.Text = "正在启动 WSL…";
         StatusText.Visibility = Visibility.Visible;
 
-        _distro ??= await Task.Run(ResolveDefaultDistroAsync).ConfigureAwait(true);
+        _distro ??= await Task.Run(WslDistroLocator.ResolveDefaultDistro).ConfigureAwait(true);
         if (string.IsNullOrWhiteSpace(_distro))
         {
             StatusText.Text = "没有检测到 WSL 发行版。先运行 wsl --install，再点「重启」。";
@@ -109,48 +108,6 @@ public sealed partial class TerminalControl : UserControl
             StatusText.Visibility = Visibility.Visible;
             _session = null;
         }
-    }
-
-    private static Task<string?> ResolveDefaultDistroAsync()
-    {
-        try
-        {
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = "wsl.exe",
-                Arguments = "-l -q",
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                // wsl.exe writes its console output as UTF-16LE, not UTF-8.
-                StandardOutputEncoding = Encoding.Unicode
-            };
-
-            using Process? process = Process.Start(startInfo);
-            if (process is null)
-            {
-                return Task.FromResult<string?>(null);
-            }
-
-            string output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit(4000);
-
-            foreach (string rawLine in output.Split('\n'))
-            {
-                string line = rawLine.Trim().Trim('\0', '\r', ' ');
-                if (line.Length > 0)
-                {
-                    return Task.FromResult<string?>(line);
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            App.Log($"[Terminal] wsl.exe probe failed: {ex.Message}");
-        }
-
-        return Task.FromResult<string?>(null);
     }
 
     private void OnSessionOutput(byte[] chunk) => _buffer.Write(chunk);

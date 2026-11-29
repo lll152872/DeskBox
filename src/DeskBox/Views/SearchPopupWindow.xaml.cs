@@ -756,12 +756,12 @@ public sealed partial class SearchPopupWindow : Window, ISearchRecommendationGri
             return;
         }
 
-        int releaseDelaySeconds = PerformanceSettingsPolicy
-            .Resolve(_settingsService.Settings)
-            .TransientWindowReleaseDelaySeconds;
-        int autoHideSeconds = releaseDelaySeconds <= 0
-            ? 60
-            : Math.Clamp(releaseDelaySeconds, 60, 180);
+        // The unfocused popup has to give the keyboard back promptly. A minute-scale
+        // grace period left an invisible-from-the-user's-point-of-view window that kept
+        // receiving characters meant for whatever they had clicked, which reads as
+        // "typing on the desktop lands in the search box". Two seconds still covers the
+        // focus transition of a click-through, but never intercepts real typing.
+        const int autoHideSeconds = 2;
 
         DispatcherQueue? queue = DispatcherQueue;
         if (queue is null)
@@ -820,10 +820,15 @@ public sealed partial class SearchPopupWindow : Window, ISearchRecommendationGri
             return;
         }
 
-        if (_isPopupInputActive ||
-            Win32Helper.GetForegroundWindow() == _hwnd ||
+        // GetForegroundWindow is the only authoritative answer here. _isPopupInputActive
+        // is only refreshed by activation events, so it can keep reporting "active" long
+        // after the user clicked into another window — which is exactly how the popup used
+        // to keep swallowing keystrokes for minutes.
+        IntPtr foreground = Win32Helper.GetForegroundWindow();
+        if (foreground == _hwnd ||
             HasActivePopupInteraction() ||
-            IsPointerOverPopupWindow())
+            IsPointerOverPopupWindow() ||
+            TransientInputFocusGuard.IsWindowsTextInputExperienceWindow(foreground))
         {
             ArmUnfocusedAutoHideTimer();
             return;

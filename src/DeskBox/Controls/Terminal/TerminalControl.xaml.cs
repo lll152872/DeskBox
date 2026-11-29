@@ -76,7 +76,7 @@ public sealed partial class TerminalControl : UserControl
         StatusText.Text = "正在启动 WSL…";
         StatusText.Visibility = Visibility.Visible;
 
-        _distro ??= await Task.Run(WslDistroLocator.ResolveDefaultDistro).ConfigureAwait(true);
+        _distro ??= await Task.Run(() => WslDistroLocator.ResolveDefaultDistro()).ConfigureAwait(true);
         if (string.IsNullOrWhiteSpace(_distro))
         {
             StatusText.Text = "没有检测到 WSL 发行版。先运行 wsl --install，再点「重启」。";

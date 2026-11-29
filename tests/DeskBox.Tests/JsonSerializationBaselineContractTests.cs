@@ -98,13 +98,15 @@ public sealed class JsonSerializationBaselineContractTests : IDisposable
             Assert.Equal(expectedCount, actual[path]);
         }
 
-        Assert.Equal(43, actual.Count);
-        Assert.Equal(144, actual.Values.Sum());
+        Assert.Equal(45, actual.Count);
+        Assert.Equal(148, actual.Values.Sum());
 
         string[] expectedContextOwners =
         [
             "src/DeskBox/Services/Ai/CustomWidgetRemotePromptService.cs",
             "src/DeskBox/Services/AppUpdateService.cs",
+            "src/DeskBox/Services/Calendar/CalDavAccountStore.cs",
+            "src/DeskBox/Services/Calendar/CalDavCalendarSyncService.cs",
             "src/DeskBox/Services/ClipboardStore.cs",
             "src/DeskBox/Services/CustomWidgets/CustomWidgetDataStore.cs",
             "src/DeskBox/Services/CustomWidgets/CustomWidgetNetworkSourceEngine.cs",
@@ -147,7 +149,7 @@ public sealed class JsonSerializationBaselineContractTests : IDisposable
             .Order()
             .ToArray();
 
-        Assert.Equal(35, actualContextOwners.Length);
+        Assert.Equal(37, actualContextOwners.Length);
         Assert.Equal(expectedContextOwners, actualContextOwners);
 
         // External AOT smoke sources must also stay reflection-free and source-generated.

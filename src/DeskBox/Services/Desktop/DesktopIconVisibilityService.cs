@@ -25,7 +25,9 @@ internal static class DesktopIconVisibilityService
 
     /// <summary>
     /// Startup repair. Runs before application code while the assembly module initializes, so a
-    /// previous session that died with the icons hidden can never strand the user.
+    /// previous session that died with the icons hidden can never strand the user: the icons are
+    /// forced visible first, then the user's saved preference is re-applied on a short retry
+    /// ladder (Explorer's list view does not exist yet this early in boot).
     /// </summary>
     [ModuleInitializer]
     internal static void InstallStartupRepair()
@@ -37,6 +39,11 @@ internal static class DesktopIconVisibilityService
         catch
         {
             // Never let a shell probe break process start-up.
+        }
+
+        if (ReadPersistedHidden())
+        {
+            SchedulePersistedHide();
         }
     }
 
@@ -70,6 +77,7 @@ internal static class DesktopIconVisibilityService
             }
 
             s_hiddenByDeskBox = targetHidden;
+            PersistHidden(targetHidden);
             App.Log($"[DesktopIcons] Native desktop icons hidden={targetHidden}.");
             ScheduleVerification(targetHidden);
             return s_hiddenByDeskBox;
@@ -88,8 +96,81 @@ internal static class DesktopIconVisibilityService
 
             TryApply(targetHidden: false);
             s_hiddenByDeskBox = false;
+            // Deliberately does NOT touch the saved preference: this runs on process exit as a
+            // safety net, and the user's "keep them hidden" choice must survive the restart.
             App.Log("[DesktopIcons] Native desktop icons restored.");
         }
+    }
+
+    private static string PreferenceFilePath =>
+        Path.Combine(DeskBoxDataPathService.Current.RootPath, "desktop-icons-hidden.txt");
+
+    /// <summary>
+    /// Saved preference. A plain marker file (not settings.json) because this runs from a module
+    /// initializer, before SettingsService exists.
+    /// </summary>
+    private static bool ReadPersistedHidden()
+    {
+        try
+        {
+            string path = PreferenceFilePath;
+            return File.Exists(path) &&
+                   File.ReadAllText(path).Trim().Equals("hidden", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static void PersistHidden(bool hidden)
+    {
+        try
+        {
+            string path = PreferenceFilePath;
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, hidden ? "hidden" : "visible");
+        }
+        catch
+        {
+            // Preference persistence must never break the toggle itself.
+        }
+    }
+
+    /// <summary>
+    /// Re-applies the saved "icons hidden" mode once Explorer's desktop list view exists.
+    /// Bounded retries only; if the shell never comes up, the icons simply stay visible.
+    /// </summary>
+    private static void SchedulePersistedHide()
+    {
+        _ = Task.Run(async () =>
+        {
+            for (int attempt = 1; attempt <= 8; attempt++)
+            {
+                await Task.Delay(300 * attempt).ConfigureAwait(false);
+
+                lock (Gate)
+                {
+                    if (s_hiddenByDeskBox)
+                    {
+                        return;
+                    }
+
+                    s_hiddenByDeskBox = true;
+                }
+
+                if (TryApply(targetHidden: true))
+                {
+                    App.Log("[DesktopIcons] Re-applied saved hidden state at startup.");
+                    return;
+                }
+            }
+
+            lock (Gate)
+            {
+                s_hiddenByDeskBox = false;
+            }
+        });
     }
 
     /// <summary>

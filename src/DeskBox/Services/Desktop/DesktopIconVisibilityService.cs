@@ -102,8 +102,29 @@ internal static class DesktopIconVisibilityService
         }
     }
 
-    private static string PreferenceFilePath =>
-        Path.Combine(DeskBoxDataPathService.Current.RootPath, "desktop-icons-hidden.txt");
+    private static string PreferenceFilePath
+    {
+        get
+        {
+            // This is read from a module initializer, before the data-path service has
+            // resolved its root. Falling back to the documented non-Store location keeps the
+            // saved choice working instead of silently reading a path that throws.
+            string dataRoot;
+            try
+            {
+                dataRoot = DeskBoxDataPathService.Current.RootPath;
+            }
+            catch
+            {
+                dataRoot = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "DeskBox",
+                    "data");
+            }
+
+            return Path.Combine(dataRoot, "desktop-icons-hidden.txt");
+        }
+    }
 
     /// <summary>
     /// Saved preference. A plain marker file (not settings.json) because this runs from a module

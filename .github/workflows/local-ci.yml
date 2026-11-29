@@ -68,11 +68,17 @@ jobs:
         run: |
           dotnet test .\tests\DeskBox.Tests\DeskBox.Tests.csproj --configuration Release --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -p:WindowsAppSdkBootstrapInitialize=false -p:EnableAotAnalyzer=false -p:EnableTrimAnalyzer=false --logger "trx;LogFileName=test-results.trx" -v:minimal
 
-  # 供开发机直接替换安装目录用：产出一份可运行的 x64 Native AOT publish 目录并上传。
-  # 与 build-test 并行跑，不拖慢验证；产物仅本期需要，保留 7 天。
+  # 供开发机直接替换安装目录用：产出一份可运行的 x64 Native AOT publish。
+  # 与 build-test 并行跑，不拖慢验证。
+  #
+  # 不走 actions/upload-artifact：本机网络到 GitHub 的 artifact blob
+  # (productionresultssa*.blob.core.windows.net) 一直超时，只能走 git 通道 ——
+  # 把 zip 压进 dev-build 分支，本地 git fetch 取。
   publish-x64:
     name: Publish x64 (fork)
     runs-on: windows-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout
@@ -123,11 +129,25 @@ jobs:
           Write-Host "DeskBox.exe: $([math]::Round($item.Length/1MB,1)) MB"
           Write-Host "files: $($files.Count), total: $([math]::Round((($files | Measure-Object Length -Sum).Sum/1MB),1)) MB"
 
-      - name: Upload publish output
-        uses: actions/upload-artifact@v4
-        with:
-          name: deskbox-x64-dev
-          if-no-files-found: error
-          retention-days: 7
-          path: .artifacts/aot-retail/win-x64/publish/**
+      - name: Package output
+        shell: pwsh
+        run: |
+          $zip = "deskbox-x64-dev.zip"
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Compress-Archive -Path ".artifacts/aot-retail/win-x64/publish/*" -DestinationPath $zip -CompressionLevel Optimal
+          Write-Host "zip: $([math]::Round((Get-Item $zip).Length/1MB,1)) MB"
+
+      - name: Push build to dev-build branch
+        shell: pwsh
+        run: |
+          $sha = (git rev-parse --short HEAD).Trim()
+          git config user.name "deskbox-ci"
+          git config user.email "deskbox-ci@users.noreply.github.com"
+          git checkout --orphan "dev-build-staging" --quiet
+          git rm -rf . --quiet
+          New-Item -ItemType Directory -Force -Path build | Out-Null
+          Move-Item deskbox-x64-dev.zip build/deskbox-x64-dev.zip -Force
+          git add build/deskbox-x64-dev.zip
+          git commit -m "dev build $sha" --quiet
+          git push --force origin "HEAD:refs/heads/dev-build"
 

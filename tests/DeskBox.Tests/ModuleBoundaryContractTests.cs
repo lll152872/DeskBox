@@ -474,6 +474,11 @@ public sealed class ModuleBoundaryContractTests
         // updates root.
         ["src/DeskBox/Services/AppUpdateService.cs"] = 8,
         ["src/DeskBox/Services/AttachmentStorageService.cs"] = 1,
+        // CalDAV calendar persistence: both counters are the temp-file rename that
+        // makes account.json / sync-state.json writes atomic. Confined to
+        // <data>/calendar/, which the two stores own end to end.
+        ["src/DeskBox/Services/Calendar/CalDavAccountStore.cs"] = 1,
+        ["src/DeskBox/Services/Calendar/CalDavCalendarSyncService.cs"] = 1,
         // Cloud backup orchestrator cleans up its own %TEMP% upload staging
         // directory — it never touches the data root (that stays inside
         // DeskBoxDataBackupService's owned surface).

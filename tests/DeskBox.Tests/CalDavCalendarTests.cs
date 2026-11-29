@@ -160,7 +160,9 @@ public sealed class CalDavCalendarTests
 
         IcsCalendarEvent master = Assert.Single(IcsCalendarReader.ReadAll(ics));
         var rangeStart = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
-        var rangeEnd = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        // 窗口要覆盖 CONCAT=6 的全部 6 次（2026-12-07 起每周一，最后一次 2027-01-11），
+        // 否则断言的是「窗口裁剪」而不是 COUNT 语义。
+        var rangeEnd = new DateTimeOffset(2027, 2, 1, 0, 0, 0, TimeSpan.Zero);
 
         IReadOnlyList<IcsCalendarEvent> occurrences = IcsCalendarReader.Expand(master, rangeStart, rangeEnd);
 

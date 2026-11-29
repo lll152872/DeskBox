@@ -22,6 +22,10 @@ public sealed class JsonSerializationBaselineContractTests : IDisposable
             // display-only content-manifest fetch (release-notes window).
             ["src/DeskBox/Services/AppUpdateService.cs"] = 3,
             ["src/DeskBox/Services/CitySearchService.cs"] = 1,
+            // CalDAV account + sync state: one context per file, one read and
+            // one write each, all source-generated (Native AOT: no reflection).
+            ["src/DeskBox/Services/Calendar/CalDavAccountStore.cs"] = 2,
+            ["src/DeskBox/Services/Calendar/CalDavCalendarSyncService.cs"] = 2,
             ["src/DeskBox/Services/ClipboardStore.cs"] = 2,
             ["src/DeskBox/Services/CustomWidgets/CustomWidgetDataStore.cs"] = 4,
             ["src/DeskBox/Services/CustomWidgets/CustomWidgetNetworkSourceEngine.cs"] = 2,

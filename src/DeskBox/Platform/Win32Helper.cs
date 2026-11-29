@@ -328,9 +328,6 @@ public static partial class Win32Helper
     [LibraryImport("user32.dll")]
     public static partial uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 
-    [LibraryImport("kernel32.dll")]
-    public static partial uint GetCurrentThreadId();
-
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool AttachThreadInput(

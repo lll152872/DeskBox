@@ -99,32 +99,33 @@ jobs:
 
       # 直接走 publish 的 AOT 属性组合，避开 scripts/publish-aot-retail.ps1 里的
       # 发布审计（PE 校验、符号包、签名），这里只要一份能跑起来的产物。
+      # PublishDir 显式指定：默认输出位置受 Platform/RID/TFM 影响，之前按 bin 反查扑空。
       - name: Publish (Native AOT)
         timeout-minutes: 40
         shell: pwsh
         run: |
-          dotnet publish .\src\DeskBox\DeskBox.csproj --configuration Release --runtime win-x64 --no-restore -p:Platform=x64 -p:PublishAot=true -p:DeskBoxRustNative=true -p:DeskBoxQjsNative=true -p:DeskBoxRustCrtLinkage=Static -p:IlcUseEnvironmentalTools=true -p:JsonSerializerIsReflectionEnabledByDefault=false -p:PublishTrimmed=true -p:DeskBoxAotAudit=false -p:DebugType=None -p:DebugSymbols=false -v:minimal
+          $publishDir = (($env:GITHUB_WORKSPACE -replace '\\','/') + '/publish-out/')
+          Write-Host "publish dir: $publishDir"
+          dotnet publish .\src\DeskBox\DeskBox.csproj --configuration Release --runtime win-x64 --no-restore -p:Platform=x64 -p:PublishDir="$publishDir" -p:PublishAot=true -p:DeskBoxRustNative=true -p:DeskBoxQjsNative=true -p:DeskBoxRustCrtLinkage=Static -p:IlcUseEnvironmentalTools=true -p:JsonSerializerIsReflectionEnabledByDefault=false -p:PublishTrimmed=true -p:DeskBoxAotAudit=false -p:DebugType=None -p:DebugSymbols=false -v:minimal
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with $LASTEXITCODE" }
 
-      # publish 输出路径受 Platform / RID / TFM 组合影响（bin/x64/Release/... 或
-      # bin/Release/...），不猜路径：直接按 DeskBox.exe 反查，再整目录搬到固定位置。
-      - name: Collect publish output
+      - name: Verify publish output
         shell: pwsh
         run: |
-          $exe = Get-ChildItem -Path src\DeskBox\bin -Recurse -Filter DeskBox.exe -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -match '\\publish\\' } |
-            Sort-Object Length -Descending |
-            Select-Object -First 1
-          if (-not $exe) {
-            Write-Host "publish tree for debugging:"
-            Get-ChildItem -Path src\DeskBox\bin -Recurse -Directory -Filter publish | Select-Object FullName
-            throw "DeskBox.exe not found under any publish directory."
-          }
-          Write-Host "publish directory: $($exe.Directory.FullName)"
-          Write-Host "exe size: $([math]::Round($exe.Length/1MB,1)) MB"
           $target = Join-Path $env:GITHUB_WORKSPACE "publish-out"
-          New-Item -ItemType Directory -Path $target -Force | Out-Null
-          Copy-Item -Path (Join-Path $exe.Directory.FullName '*') -Destination $target -Recurse -Force
-          Get-ChildItem $target | Measure-Object | Select-Object -ExpandProperty Count
+          if (-not (Test-Path $target)) {
+            throw "publish-out directory was not created."
+          }
+          $exe = Join-Path $target "DeskBox.exe"
+          if (-not (Test-Path $exe)) {
+            Write-Host "publish-out content:"
+            Get-ChildItem $target -Recurse | Select-Object -First 40 FullName
+            throw "DeskBox.exe missing from publish-out."
+          }
+          $item = Get-Item $exe
+          Write-Host "DeskBox.exe size: $([math]::Round($item.Length/1MB,1)) MB"
+          Write-Host "file count: $((Get-ChildItem $target -Recurse -File | Measure-Object).Count)"
+          Write-Host "total size: $([math]::Round(((Get-ChildItem $target -Recurse -File | Measure-Object Length -Sum).Sum/1MB),1)) MB"
 
       - name: Upload publish output
         uses: actions/upload-artifact@v4

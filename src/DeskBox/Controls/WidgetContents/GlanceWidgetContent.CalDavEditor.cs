@@ -1,4 +1,5 @@
 using DeskBox.Models;
+using DeskBox.ViewModels;
 using DeskBox.Services.Calendar;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;

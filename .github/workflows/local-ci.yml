@@ -105,12 +105,32 @@ jobs:
         run: |
           dotnet publish .\src\DeskBox\DeskBox.csproj --configuration Release --runtime win-x64 --no-restore -p:Platform=x64 -p:PublishAot=true -p:DeskBoxRustNative=true -p:DeskBoxQjsNative=true -p:DeskBoxRustCrtLinkage=Static -p:IlcUseEnvironmentalTools=true -p:JsonSerializerIsReflectionEnabledByDefault=false -p:PublishTrimmed=true -p:DeskBoxAotAudit=false -p:DebugType=None -p:DebugSymbols=false -v:minimal
 
+      # publish 输出路径受 Platform / RID / TFM 组合影响（bin/x64/Release/... 或
+      # bin/Release/...），不猜路径：直接按 DeskBox.exe 反查，再整目录搬到固定位置。
+      - name: Collect publish output
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path src\DeskBox\bin -Recurse -Filter DeskBox.exe -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\publish\\' } |
+            Sort-Object Length -Descending |
+            Select-Object -First 1
+          if (-not $exe) {
+            Write-Host "publish tree for debugging:"
+            Get-ChildItem -Path src\DeskBox\bin -Recurse -Directory -Filter publish | Select-Object FullName
+            throw "DeskBox.exe not found under any publish directory."
+          }
+          Write-Host "publish directory: $($exe.Directory.FullName)"
+          Write-Host "exe size: $([math]::Round($exe.Length/1MB,1)) MB"
+          $target = Join-Path $env:GITHUB_WORKSPACE "publish-out"
+          New-Item -ItemType Directory -Path $target -Force | Out-Null
+          Copy-Item -Path (Join-Path $exe.Directory.FullName '*') -Destination $target -Recurse -Force
+          Get-ChildItem $target | Measure-Object | Select-Object -ExpandProperty Count
+
       - name: Upload publish output
         uses: actions/upload-artifact@v4
         with:
           name: deskbox-x64-dev
           if-no-files-found: error
           retention-days: 7
-          path: |
-            src/DeskBox/bin/Release/**/win-x64/publish/**
+          path: publish-out/**
 

@@ -1,0 +1,113 @@
+{
+  "total_count": 1,
+  "jobs": [
+    {
+      "id": 141233189835,
+      "run_id": 46226677281,
+      "workflow_name": "Local CI (fork)",
+      "head_branch": "bench-orig",
+      "run_url": "https://api.github.com/repos/lll152872/DeskBox/actions/runs/46226677281",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_VuY88AAAAg4idzyw",
+      "head_sha": "97484864d21a72f1c04f26f72e4ea52ed501967d",
+      "url": "https://api.github.com/repos/lll152872/DeskBox/actions/jobs/141233189835",
+      "html_url": "https://github.com/lll152872/DeskBox/actions/runs/46226677281/job/141233189835",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-11-29T04:52:26Z",
+      "started_at": "2026-11-29T04:52:28Z",
+      "completed_at": "2026-11-29T05:08:04Z",
+      "name": "Build and test (fork)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-11-29T04:52:29Z",
+          "completed_at": "2026-11-29T04:52:30Z"
+        },
+        {
+          "name": "Checkout",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-11-29T04:52:30Z",
+          "completed_at": "2026-11-29T04:52:47Z"
+        },
+        {
+          "name": "Rust native unit tests",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-11-29T04:52:47Z",
+          "completed_at": "2026-11-29T04:53:40Z"
+        },
+        {
+          "name": "Setup .NET",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-11-29T04:53:40Z",
+          "completed_at": "2026-11-29T04:53:42Z"
+        },
+        {
+          "name": "Restore",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-11-29T04:53:42Z",
+          "completed_at": "2026-11-29T04:54:29Z"
+        },
+        {
+          "name": "Build",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-11-29T04:54:29Z",
+          "completed_at": "2026-11-29T05:01:18Z"
+        },
+        {
+          "name": "Test",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-11-29T05:01:18Z",
+          "completed_at": "2026-11-29T05:08:00Z"
+        },
+        {
+          "name": "Post Setup .NET",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-11-29T05:08:00Z",
+          "completed_at": "2026-11-29T05:08:00Z"
+        },
+        {
+          "name": "Post Checkout",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-11-29T05:08:00Z",
+          "completed_at": "2026-11-29T05:08:03Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-11-29T05:08:03Z",
+          "completed_at": "2026-11-29T05:08:03Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/lll152872/DeskBox/check-runs/141233189835",
+      "labels": [
+        "windows-latest"
+      ],
+      "runner_id": 1000000529,
+      "runner_name": "GitHub Actions 1000000529",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    }
+  ]
+}

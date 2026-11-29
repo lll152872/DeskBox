@@ -97,35 +97,31 @@ jobs:
         run: |
           dotnet restore .\DeskBox.sln --locked-mode -p:Platform=x64 -p:RuntimeIdentifier=win-x64
 
-      # 直接走 publish 的 AOT 属性组合，避开 scripts/publish-aot-retail.ps1 里的
-      # 发布审计（PE 校验、符号包、签名），这里只要一份能跑起来的产物。
-      # PublishDir 显式指定：默认输出位置受 Platform/RID/TFM 影响，之前按 bin 反查扑空。
-      - name: Publish (Native AOT)
-        timeout-minutes: 40
+      # 走仓库自带的零售发布脚本：它的输出目录写死在脚本里
+      # (.artifacts/aot-retail/win-x64/publish)，不用再猜 Platform/RID/TFM 组合。
+      # 不传 -SignThumbprint，脚本会跳过签名；PE 与 native 载荷校验照常执行。
+      - name: Publish (retail AOT)
+        timeout-minutes: 45
         shell: pwsh
         run: |
-          $publishDir = (($env:GITHUB_WORKSPACE -replace '\\','/') + '/publish-out/')
-          Write-Host "publish dir: $publishDir"
-          dotnet publish .\src\DeskBox\DeskBox.csproj --configuration Release --runtime win-x64 --no-restore -p:Platform=x64 -p:PublishDir="$publishDir" -p:PublishAot=true -p:DeskBoxRustNative=true -p:DeskBoxQjsNative=true -p:DeskBoxRustCrtLinkage=Static -p:IlcUseEnvironmentalTools=true -p:JsonSerializerIsReflectionEnabledByDefault=false -p:PublishTrimmed=true -p:DeskBoxAotAudit=false -p:DebugType=None -p:DebugSymbols=false -v:minimal
-          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with $LASTEXITCODE" }
+          .\scripts\publish-aot-retail.ps1 -Platform x64
+          if ($LASTEXITCODE -ne 0) { throw "publish-aot-retail.ps1 failed with exit code $LASTEXITCODE" }
 
       - name: Verify publish output
         shell: pwsh
         run: |
-          $target = Join-Path $env:GITHUB_WORKSPACE "publish-out"
-          if (-not (Test-Path $target)) {
-            throw "publish-out directory was not created."
-          }
-          $exe = Join-Path $target "DeskBox.exe"
+          $dir = ".artifacts/aot-retail/win-x64/publish"
+          $exe = Join-Path $dir "DeskBox.exe"
           if (-not (Test-Path $exe)) {
-            Write-Host "publish-out content:"
-            Get-ChildItem $target -Recurse | Select-Object -First 40 FullName
-            throw "DeskBox.exe missing from publish-out."
+            $found = (Get-ChildItem .artifacts -Recurse -Filter DeskBox.exe -ErrorAction SilentlyContinue |
+              Select-Object -First 5 -ExpandProperty FullName) -join ' | '
+            Write-Host "::error::DeskBox.exe missing under $dir. Other copies found: $found"
+            throw "DeskBox.exe missing under $dir"
           }
           $item = Get-Item $exe
-          Write-Host "DeskBox.exe size: $([math]::Round($item.Length/1MB,1)) MB"
-          Write-Host "file count: $((Get-ChildItem $target -Recurse -File | Measure-Object).Count)"
-          Write-Host "total size: $([math]::Round(((Get-ChildItem $target -Recurse -File | Measure-Object Length -Sum).Sum/1MB),1)) MB"
+          $files = Get-ChildItem $dir -Recurse -File
+          Write-Host "DeskBox.exe: $([math]::Round($item.Length/1MB,1)) MB"
+          Write-Host "files: $($files.Count), total: $([math]::Round((($files | Measure-Object Length -Sum).Sum/1MB),1)) MB"
 
       - name: Upload publish output
         uses: actions/upload-artifact@v4
@@ -133,5 +129,5 @@ jobs:
           name: deskbox-x64-dev
           if-no-files-found: error
           retention-days: 7
-          path: publish-out/**
+          path: .artifacts/aot-retail/win-x64/publish/**
 

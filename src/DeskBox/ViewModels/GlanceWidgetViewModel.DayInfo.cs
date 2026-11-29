@@ -426,8 +426,7 @@ public sealed partial class GlanceWidgetViewModel
     private async Task<IReadOnlyList<GlanceAgendaItem>> LoadGridAgendaAsync(IReadOnlyList<GlanceCalendarDay> days)
     {
         _agendaDirtyWhileInactive = false;
-        _todoWidgetsSignature = _agendaSource.GetEnabledWidgetsSignature();
-        if (!UsesTodoAgenda || days.Count == 0)
+        if (days.Count == 0)
         {
             return [];
         }
@@ -440,19 +439,43 @@ public sealed partial class GlanceWidgetViewModel
             end = today;
         }
 
-        try
+        var items = new List<GlanceAgendaItem>();
+        if (UsesTodoAgenda)
         {
-            return await _agendaSource.GetAsync(start, end, includeOverdueBefore: today, _lifetimeCts.Token);
+            _todoWidgetsSignature = _agendaSource.GetEnabledWidgetsSignature();
+            try
+            {
+                items.AddRange(await _agendaSource.GetAsync(start, end, includeOverdueBefore: today, _lifetimeCts.Token));
+            }
+            catch (OperationCanceledException)
+            {
+                return items;
+            }
+            catch (Exception ex)
+            {
+                App.Log($"[GlanceWidgetViewModel] Agenda load failed: {ex.Message}");
+            }
         }
-        catch (OperationCanceledException)
+
+        // 日历账户事件与待办共用同一份 agenda 行（日期格计数、当天列表都读它）。
+        if (_calDavAgendaSource is not null)
         {
-            return [];
+            try
+            {
+                items.AddRange(_calDavAgendaSource.GetItems(start, end));
+                items.Sort(static (left, right) =>
+                {
+                    int byDate = left.Date.CompareTo(right.Date);
+                    return byDate != 0 ? byDate : Nullable.Compare(left.Time, right.Time);
+                });
+            }
+            catch (Exception ex)
+            {
+                App.Log($"[GlanceWidgetViewModel] CalDAV agenda failed: {ex.Message}");
+            }
         }
-        catch (Exception ex)
-        {
-            App.Log($"[GlanceWidgetViewModel] Agenda load failed: {ex.Message}");
-            return [];
-        }
+
+        return items;
     }
 
     private static void ApplyAgendaCounts(GlanceCalendarDay[] days, IReadOnlyList<GlanceAgendaItem> agenda)

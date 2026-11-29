@@ -63,6 +63,12 @@ public sealed class CalDavAccountStore
 
     public string PasswordFilePath => Path.Combine(_directory, "password.bin");
 
+    /// <summary>
+    /// Bootstrap-only plaintext password. Written by tooling (or the user) once; the first
+    /// read encrypts it into <see cref="PasswordFilePath"/> and deletes this file.
+    /// </summary>
+    public string BootstrapPasswordFilePath => Path.Combine(_directory, "password.txt");
+
     public CalDavAccountSettings Load()
     {
         try
@@ -94,20 +100,41 @@ public sealed class CalDavAccountStore
     {
         try
         {
-            if (!File.Exists(PasswordFilePath))
+            if (File.Exists(PasswordFilePath))
             {
-                return string.Empty;
+                string protectedBase64 = File.ReadAllText(PasswordFilePath, Encoding.UTF8).Trim();
+                if (protectedBase64.Length > 0)
+                {
+                    return DpapiSecretProtector.UnprotectBase64ToUtf8(protectedBase64);
+                }
             }
-
-            string protectedBase64 = File.ReadAllText(PasswordFilePath, Encoding.UTF8).Trim();
-            return string.IsNullOrEmpty(protectedBase64)
-                ? string.Empty
-                : DpapiSecretProtector.UnprotectBase64ToUtf8(protectedBase64);
         }
         catch (Exception ex) when (ex is IOException or CryptographicException or UnauthorizedAccessException)
         {
-            return string.Empty;
+            // fall through to the bootstrap file
         }
+
+        // Bootstrap path: 明文密码只作为「首次配置」的入口，读到后立刻加密并删除，
+        // 避免明文字符串长期留在数据目录里（也不进 settings.json）。
+        try
+        {
+            if (File.Exists(BootstrapPasswordFilePath))
+            {
+                string plain = File.ReadAllText(BootstrapPasswordFilePath, Encoding.UTF8).Trim();
+                if (plain.Length > 0)
+                {
+                    SavePassword(plain);
+                    File.Delete(BootstrapPasswordFilePath);
+                    return plain;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
+        {
+            // best effort only
+        }
+
+        return string.Empty;
     }
 
     public void SavePassword(string password)

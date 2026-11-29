@@ -8,6 +8,7 @@ using DeskBox.Helpers;
 using DeskBox.Models;
 using DeskBox.Platform;
 using DeskBox.Services;
+using DeskBox.Services.Calendar;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
@@ -24,6 +25,7 @@ public sealed partial class GlanceWidgetViewModel : ObservableObject, IDisposabl
     private readonly GlanceWidgetStore _store;
     private readonly GlanceImageService _imageService;
     private readonly ICalendarPresentationSource _calendarSource;
+    private readonly GlanceCalDavAgendaSource? _calDavAgendaSource;
     private readonly GlanceTraditionalCalendarService _traditionalCalendarService = new();
     private readonly GlanceFestivalService _festivalService = new();
     private readonly LocalizationService _localizationService;
@@ -66,7 +68,8 @@ public sealed partial class GlanceWidgetViewModel : ObservableObject, IDisposabl
         ICalendarPresentationSource? calendarSource = null,
         DispatcherQueue? dispatcherQueue = null,
         SettingsService? settingsService = null,
-        GlanceTodoAgendaSource? agendaSource = null)
+        GlanceTodoAgendaSource? agendaSource = null,
+        GlanceCalDavAgendaSource? calDavAgendaSource = null)
     {
         if (config.WidgetKind != WidgetKind.Glance)
         {
@@ -80,6 +83,11 @@ public sealed partial class GlanceWidgetViewModel : ObservableObject, IDisposabl
         _calendarSource = calendarSource ?? new LocalCalendarPresentationSource();
         _settingsService = settingsService;
         _agendaSource = agendaSource ?? new GlanceTodoAgendaSource(settingsService);
+        // 日历账户未配置时为 null：widget 仍只显示待办，不报错。
+        _calDavAgendaSource = calDavAgendaSource
+            ?? (CalDavCalendarRuntime.IsConfigured
+                ? new GlanceCalDavAgendaSource(CalDavCalendarRuntime.Current!)
+                : null);
         _dispatcherQueue = dispatcherQueue ?? DispatcherQueue.GetForCurrentThread()
             ?? throw new InvalidOperationException("Glance content must be created on a UI thread.");
 

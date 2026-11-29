@@ -67,3 +67,50 @@ jobs:
         shell: pwsh
         run: |
           dotnet test .\tests\DeskBox.Tests\DeskBox.Tests.csproj --configuration Release --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -p:WindowsAppSdkBootstrapInitialize=false -p:EnableAotAnalyzer=false -p:EnableTrimAnalyzer=false --logger "trx;LogFileName=test-results.trx" -v:minimal
+
+  # 供开发机直接替换安装目录用：产出一份可运行的 x64 Native AOT publish 目录并上传。
+  # 与 build-test 并行跑，不拖慢验证；产物仅本期需要，保留 7 天。
+  publish-x64:
+    name: Publish x64 (fork)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Cache cargo (native workspace)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.404
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Restore
+        shell: pwsh
+        run: |
+          dotnet restore .\DeskBox.sln --locked-mode -p:Platform=x64 -p:RuntimeIdentifier=win-x64
+
+      # 直接走 publish 的 AOT 属性组合，避开 scripts/publish-aot-retail.ps1 里的
+      # 发布审计（PE 校验、符号包、签名），这里只要一份能跑起来的产物。
+      - name: Publish (Native AOT)
+        timeout-minutes: 40
+        shell: pwsh
+        run: |
+          dotnet publish .\src\DeskBox\DeskBox.csproj --configuration Release --runtime win-x64 --no-restore -p:Platform=x64 -p:PublishAot=true -p:DeskBoxRustNative=true -p:DeskBoxQjsNative=true -p:DeskBoxRustCrtLinkage=Static -p:IlcUseEnvironmentalTools=true -p:JsonSerializerIsReflectionEnabledByDefault=false -p:PublishTrimmed=true -p:DeskBoxAotAudit=false -p:DebugType=None -p:DebugSymbols=false -v:minimal
+
+      - name: Upload publish output
+        uses: actions/upload-artifact@v4
+        with:
+          name: deskbox-x64-dev
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            src/DeskBox/bin/Release/**/win-x64/publish/**
+

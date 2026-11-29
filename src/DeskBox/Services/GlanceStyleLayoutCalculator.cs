@@ -32,10 +32,12 @@ internal static class GlanceStyleLayoutCalculator
         double availableHeight,
         double scale)
     {
+        // 之前占宽 30%、最高 112：29 号数字把整张卡压成了大字报，议程行被挤到几乎没有。
+        // 现在让数字退到 22%/30% 的上限 84，把空间还给「接下来要做什么」。
         double size = Math.Clamp(
-            Math.Min(availableWidth * 0.30, availableHeight * 0.36),
-            44,
-            112);
+            Math.Min(availableWidth * 0.22, availableHeight * 0.30),
+            38,
+            84);
         return Math.Round(size * NormalizeScale(scale) * 2) / 2;
     }
 

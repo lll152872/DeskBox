@@ -582,7 +582,12 @@ public sealed partial class GlanceWidgetViewModel
     {
         const int MaxLookaheadDays = 14;
 
-        GlanceAgendaItem[] todays = _gridAgenda.Where(item => item.Date <= today).ToArray();
+        // 逾期待办要顶上来，但「已过期」的日历事件不该出现：昨天上过的课不是待办，
+        // 挂一屏「已逾期」既没用又吓人。日历事件只取今天。
+        GlanceAgendaItem[] todays = _gridAgenda
+            .Where(item => item.Date == today
+                || (item.Date < today && !IsCalDavAgendaItem(item)))
+            .ToArray();
         if (todays.Length > 0)
         {
             _agendaFocusDate = today;

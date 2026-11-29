@@ -55,12 +55,58 @@ internal static class TransientInputFocusGuard
         if (Win32Helper.GetForegroundWindow() != windowHandle)
         {
             _ = Win32Helper.AllowSetForegroundWindow((uint)Environment.ProcessId);
-            _ = Win32Helper.SetForegroundWindow(windowHandle);
+            bool movedToForeground = Win32Helper.SetForegroundWindow(windowHandle);
+            if (!movedToForeground)
+            {
+                movedToForeground = TrySetForegroundWithAttachedInput(windowHandle);
+            }
+
+            if (!movedToForeground)
+            {
+                App.Log("[FocusGuard] Foreground hand-off refused; keyboard stays with another window.");
+            }
+
             _ = SetActiveWindow(windowHandle);
             window?.Activate();
         }
 
         FocusContentIsland(windowHandle);
+    }
+
+    /// <summary>
+    /// SetForegroundWindow is refused whenever the calling thread does not own the current
+    /// foreground (Windows foreground lock). Attaching to the foreground thread's input queue
+    /// for the duration of the call lifts that restriction, which is the only reliable way to
+    /// hand keyboard focus to the search popup when an always-on-top app or a browser owns it.
+    /// </summary>
+    private static bool TrySetForegroundWithAttachedInput(IntPtr windowHandle)
+    {
+        IntPtr foreground = Win32Helper.GetForegroundWindow();
+        if (foreground == IntPtr.Zero)
+        {
+            return false;
+        }
+
+        uint foregroundThread = Win32Helper.GetWindowThreadProcessId(foreground, out _);
+        uint currentThread = Win32Helper.GetCurrentThreadId();
+        if (foregroundThread == 0 || foregroundThread == currentThread)
+        {
+            return Win32Helper.SetForegroundWindow(windowHandle);
+        }
+
+        bool attached = Win32Helper.AttachThreadInput(currentThread, foregroundThread, true);
+        try
+        {
+            _ = Win32Helper.BringWindowToTop(windowHandle);
+            return Win32Helper.SetForegroundWindow(windowHandle);
+        }
+        finally
+        {
+            if (attached)
+            {
+                _ = Win32Helper.AttachThreadInput(currentThread, foregroundThread, false);
+            }
+        }
     }
 
     public static void SetActiveAndFocusIsland(IntPtr windowHandle)

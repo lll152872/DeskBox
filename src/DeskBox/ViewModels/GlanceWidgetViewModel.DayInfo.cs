@@ -16,6 +16,8 @@ public sealed partial class GlanceWidgetViewModel
     private readonly GlanceTodoAgendaSource _agendaSource;
     private IReadOnlyList<GlanceAgendaItem> _gridAgenda = [];
     private IReadOnlyList<GlanceAgendaItem> _todayAgenda = [];
+    // 今天没有议程时，卡片回落到「最近一个有事的一天」，这里记着是哪一天。
+    private DateOnly? _agendaFocusDate;
     private IReadOnlyList<GlanceCalendarDay> _weekDays = [];
     private GlanceCalendarDay? _todayCalendarDay;
     private GlanceHolidayCountdown? _holidayCountdown;
@@ -199,9 +201,15 @@ public sealed partial class GlanceWidgetViewModel
             if (_todayAgenda.Count > 0)
             {
                 string first = _todayAgenda[0].Title;
-                return _todayAgenda.Count == 1
+                string text = _todayAgenda.Count == 1
                     ? first
                     : $"{first} · {string.Format(GetCulture(), _localizationService.T("Glance.Agenda.More"), _todayAgenda.Count - 1)}";
+
+                // 回落到未来某一天时补一个「周一」前缀，否则会被当成今天的事项。
+                DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+                return _agendaFocusDate is { } focus && focus != today
+                    ? focus.ToString("ddd", GetCulture()) + " · " + text
+                    : text;
             }
 
             return HolidayCountdownText;
@@ -559,8 +567,40 @@ public sealed partial class GlanceWidgetViewModel
 
         DayInfoLine = string.Join(" · ", parts.Distinct(StringComparer.Ordinal));
         _holidayCountdown = holidays ? GlanceHolidayMarkService.GetCountdown(today, culture) : null;
-        _todayAgenda = _gridAgenda.Where(item => item.Date <= today).ToArray();
+        _todayAgenda = ResolveFocusAgenda(today);
         RaiseDayInfoProperties();
+    }
+
+    /// <summary>
+    /// Agenda shown by the day card: today's open items (plus overdue) when there are any,
+    /// otherwise the nearest upcoming day that has something. A card that only says
+    /// "nothing today" on a Sunday evening is useless; "周一 · 实验项目八" is not.
+    /// Lookahead is capped at two weeks so an empty stretch still falls back to the
+    /// festival/holiday countdown.
+    /// </summary>
+    private IReadOnlyList<GlanceAgendaItem> ResolveFocusAgenda(DateOnly today)
+    {
+        const int MaxLookaheadDays = 14;
+
+        GlanceAgendaItem[] todays = _gridAgenda.Where(item => item.Date <= today).ToArray();
+        if (todays.Length > 0)
+        {
+            _agendaFocusDate = today;
+            return todays;
+        }
+
+        DateOnly? next = _gridAgenda
+            .Where(item => item.Date > today)
+            .Select(item => (DateOnly?)item.Date)
+            .Min();
+        if (next is { } nextDay && nextDay.DayNumber - today.DayNumber <= MaxLookaheadDays)
+        {
+            _agendaFocusDate = nextDay;
+            return _gridAgenda.Where(item => item.Date == nextDay).ToArray();
+        }
+
+        _agendaFocusDate = null;
+        return [];
     }
 
     private static IReadOnlyList<GlanceCalendarDay> SliceWeek(IReadOnlyList<GlanceCalendarDay> days, DateOnly today)

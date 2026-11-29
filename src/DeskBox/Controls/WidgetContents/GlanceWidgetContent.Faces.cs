@@ -112,8 +112,32 @@ public sealed partial class GlanceWidgetContent
         {
             foreach (GlanceAgendaItem item in agenda.Take(8))
             {
-                panel.Children.Add(CreateAgendaRow(item, fontSize: 12.5, castShadow: false));
+                GlanceAgendaItem captured = item;
+                // 日历事件可点：点开就是编辑/删除；待办行保持只读（它有自己的编辑入口）。
+                panel.Children.Add(CreateAgendaRow(
+                    item,
+                    fontSize: 12.5,
+                    castShadow: false,
+                    onClick: _viewModel.IsCalDavAvailable && GlanceWidgetViewModel.IsCalDavAgendaItem(item)
+                        ? () => _ = ShowEventEditorAsync(captured.Date, captured)
+                        : null));
             }
+        }
+
+        if (_viewModel.IsCalDavAvailable)
+        {
+            var addButton = new Button
+            {
+                Content = "新建事件",
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Margin = new Thickness(0, 6, 0, 0)
+            };
+            addButton.Click += (_, _) =>
+            {
+                _dayDetailFlyout?.Hide();
+                _ = ShowEventEditorAsync(date, null);
+            };
+            panel.Children.Add(addButton);
         }
 
         _dayDetailFlyout ??= new Flyout { Placement = FlyoutPlacementMode.Bottom };
@@ -122,7 +146,11 @@ public sealed partial class GlanceWidgetContent
     }
 
     /// <summary>A single agenda row: color dot, title, time (or "overdue").</summary>
-    private FrameworkElement CreateAgendaRow(GlanceAgendaItem item, double fontSize, bool castShadow)
+    private FrameworkElement CreateAgendaRow(
+        GlanceAgendaItem item,
+        double fontSize,
+        bool castShadow,
+        Action? onClick = null)
     {
         var row = new Grid { ColumnSpacing = 8 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -179,6 +207,19 @@ public sealed partial class GlanceWidgetContent
         }
 
         AutomationProperties.SetName(row, string.IsNullOrWhiteSpace(timeText) ? item.Title : $"{item.Title}, {timeText}");
+
+        if (onClick is not null)
+        {
+            // Grid 默认不吃点击（没有背景就不参与命中测试），这里显式给一个透明背景。
+            row.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            row.Tapped += (_, args) =>
+            {
+                args.Handled = true;
+                _dayDetailFlyout?.Hide();
+                onClick();
+            };
+        }
+
         return row;
     }
 

@@ -177,7 +177,7 @@ internal static class DesktopTypingCaptureService
             return false;
         }
 
-        if (App.Current is not App app || app.UiDispatcherQueue is not { } queue)
+        if (App.Current is not App app || App.UiDispatcherQueue is not { } queue)
         {
             return false;
         }

@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
-using DeskBox.Platform;
 
-namespace DeskBox.Services;
+namespace DeskBox.Platform;
 
 /// <summary>
 /// Type-to-search on the bare desktop: while the shell desktop owns the foreground,

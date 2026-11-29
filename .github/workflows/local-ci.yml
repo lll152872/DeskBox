@@ -4,20 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - local-ci
-
-# 实测结论（2026-11-29，四轮 run 对比得出）：
-#   1. `dotnet test --no-build` 在本仓库不可用：跳过 test 目标导致 testhost 启动即崩
-#      （"Test host process crashed"），一个测试都跑不完。编译阶段的 3m45s 省不掉。
-#   2. 缓存 obj 下的 rust/qjs 产物风险高（二进制跨机搬运），已放弃。
-#   3. 可用的加速只剩下：shallow clone、NuGet/cargo 缓存、关掉 CI 不需要的
-#      ILLink 分析器。
-env:
-  DOTNET_NOLOGO: 1
-  DOTNET_CLI_TELEMETRY_OPTOUT: 1
-  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
-  NUGET_XMLDOC_MODE: skip
-  CARGO_TERM_COLOR: always
+      - bench-orig
 
 jobs:
   build-test:
@@ -27,16 +14,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        # 版本号不来自 git describe，无历史依赖，shallow clone 足够。
         with:
-          fetch-depth: 1
-
-      # cargo test 与 MSBuild 里的 rust release 构建是两个不同 profile / target dir，
-      # rust-cache 只负责 native/target 与 registry。
-      - name: Cache cargo (native workspace)
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: native
+          fetch-depth: 0
 
       - name: Rust native unit tests
         run: cargo test --manifest-path native/Cargo.toml --locked
@@ -45,8 +24,6 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.404
-          cache: true
-          cache-dependency-path: '**/packages.lock.json'
 
       - name: Restore
         shell: pwsh
@@ -58,12 +35,15 @@ jobs:
         run: |
           dotnet build .\src\DeskBox\DeskBox.csproj --configuration Release --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -v:minimal
 
-      # 必须让 dotnet test 自己 build（不能加 --no-build）：testhost 的运行时准备由
-      # test 目标完成，跳过它会直接崩溃。
-      # EnableAotAnalyzer / EnableTrimAnalyzer 关掉：ILLink 分析器在 620 个测试文件的
-      # 项目上每轮多花 1-2 分钟，CI 不做发布分析，产物不受影响。
       - name: Test
-        timeout-minutes: 20
+        timeout-minutes: 15
         shell: pwsh
         run: |
-          dotnet test .\tests\DeskBox.Tests\DeskBox.Tests.csproj --configuration Release --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -p:WindowsAppSdkBootstrapInitialize=false -p:EnableAotAnalyzer=false -p:EnableTrimAnalyzer=false --logger "trx;LogFileName=test-results.trx" -v:minimal
+          dotnet test .\tests\DeskBox.Tests\DeskBox.Tests.csproj --configuration Release --no-restore -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -p:WindowsAppSdkBootstrapInitialize=false --logger "trx;LogFileName=test-results.trx" -v:minimal
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: tests/DeskBox.Tests/TestResults/**/*.trx

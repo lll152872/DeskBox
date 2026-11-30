@@ -422,7 +422,7 @@ public sealed class CustomWidgetStudioAiAndMcpTests
         using (JsonDocument listDoc = JsonDocument.Parse(lines[1]))
         {
             JsonElement tools = listDoc.RootElement.GetProperty("result").GetProperty("tools");
-            Assert.Equal(8, tools.GetArrayLength());
+            Assert.Equal(17, tools.GetArrayLength());
             foreach (JsonElement tool in tools.EnumerateArray())
             {
                 Assert.False(tool.GetProperty("inputSchema").GetProperty("additionalProperties").GetBoolean());

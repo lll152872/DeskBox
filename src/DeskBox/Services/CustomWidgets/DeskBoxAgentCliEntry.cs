@@ -268,7 +268,8 @@ public static partial class DeskBoxAgentCliEntry
         new("deskbox_validate_manifest", "CustomWidget.AgentHub.Tool.Validate", "Validate manifest.json syntax, nodes & bindings"),
         new("deskbox_upsert_widget", "CustomWidget.AgentHub.Tool.Upsert", "Validate and stage a widget (desktop unchanged); commit only after user confirmation"),
         new("deskbox_capture_widget_preview", "CustomWidget.AgentHub.Tool.Capture", "Capture real WinUI 3 PNG screenshot (Dark/Light)"),
-        new("deskbox_push_widget_data", "CustomWidget.AgentHub.Tool.PushData", "Push real-time state & events to desktop widgets")
+        new("deskbox_push_widget_data", "CustomWidget.AgentHub.Tool.PushData", "Push real-time state & events to desktop widgets"),
+        .. DeskBoxDesktopToolsCatalog.Summaries
     ];
 
     public static async Task<string?> HandleMcpRpcMessageAsync(
@@ -791,6 +792,10 @@ public static partial class DeskBoxAgentCliEntry
         WriteToolAnnotations(writer, readOnlyHint: false, destructiveHint: false, idempotentHint: false);
         writer.WriteEndObject();
 
+        // 7..15. deskbox_desktop_* — real desktop operations (layout, native icons,
+        // shortcuts, file organization, media volume, Recycle Bin, widget removal).
+        DeskBoxDesktopToolsCatalog.WriteCatalog(writer);
+
         writer.WriteEndArray();
     }
 
@@ -812,6 +817,17 @@ public static partial class DeskBoxAgentCliEntry
         JsonElement argsEl = p.TryGetProperty("arguments", out JsonElement aEl) && aEl.ValueKind == JsonValueKind.Object
             ? aEl
             : default;
+
+        if (DeskBoxDesktopToolsCatalog.IsDesktopToolName(toolName))
+        {
+            return await HandleDesktopToolCallAsync(
+                toolName,
+                argsEl,
+                idEl,
+                pipeNameOverride,
+                cancellationToken,
+                directBridgeSender);
+        }
 
         switch (toolName)
         {

@@ -285,7 +285,16 @@ public sealed class CustomWidgetAgentStudioTests
                 "deskbox_validate_manifest",
                 "deskbox_upsert_widget",
                 "deskbox_capture_widget_preview",
-                "deskbox_push_widget_data"
+                "deskbox_push_widget_data",
+                "deskbox_desktop_get_layout",
+                "deskbox_desktop_hide_icons",
+                "deskbox_desktop_show_icons",
+                "deskbox_desktop_list_shortcuts",
+                "deskbox_desktop_create_shortcut",
+                "deskbox_desktop_organize_files",
+                "deskbox_desktop_music_volume",
+                "deskbox_desktop_recycle_bin",
+                "deskbox_desktop_widget_delete"
             ],
             toolNames);
 
@@ -1708,7 +1717,7 @@ public sealed class CustomWidgetAgentStudioTests
 
         AgentBridgeSelfTestResult selfTest = await CustomWidgetAgentConnectorService.RunBridgeSelfTestAsync(pipeName);
         Assert.True(selfTest.McpProtocolOk);
-        Assert.Equal(8, selfTest.McpToolCount);
+        Assert.Equal(17, selfTest.McpToolCount);
         Assert.True(selfTest.PipeOnline);
         Assert.Equal(Environment.ProcessId, selfTest.HostPid);
     }

@@ -278,7 +278,9 @@ public sealed class DeskBoxAgentBridgeServer : IAsyncDisposable
                 : string.Empty;
 
             string normalizedOp = op.ToLowerInvariant();
-            if (normalizedOp is "mcp_hello" or "studio_context" or "validate" or "list" or "get" or "upsert" or "stage_commit" or "push_data" or "capture_preview")
+            if (normalizedOp is "mcp_hello" or "studio_context" or "validate" or "list" or "get" or "upsert" or "stage_commit" or "push_data" or "capture_preview" or
+                "desktop_layout" or "desktop_icons" or "desktop_list_shortcuts" or "desktop_create_shortcut" or
+                "desktop_organize_files" or "desktop_music_volume" or "desktop_recycle_bin" or "desktop_widget_delete")
             {
                 string activityOp = normalizedOp switch
                 {
@@ -340,6 +342,11 @@ public sealed class DeskBoxAgentBridgeServer : IAsyncDisposable
                 "push_data" => await HandlePushDataAsync(root),
                 "capture_preview" => await HandleCapturePreviewAsync(root),
                 "sync_icon" => await HandleSyncIconAsync(root),
+                // deskbox_desktop_* family: real desktop operations, implemented in
+                // Services/DesktopTools so this switch stays a router.
+                "desktop_layout" or "desktop_icons" or "desktop_list_shortcuts" or "desktop_create_shortcut" or
+                    "desktop_organize_files" or "desktop_music_volume" or "desktop_recycle_bin" or "desktop_widget_delete"
+                    => await DeskBoxDesktopToolOperations.DispatchAsync(normalizedOp, root, _widgetManagerProvider()),
                 _ => BuildErrorJson($"Unsupported operation '{op}'.")
             };
         }

@@ -403,7 +403,7 @@ internal static class DeskBoxDesktopToolOperations
         }
 
         (List<(string SourcePath, string DestinationPath)> moved, List<(string SourcePath, string Error)> failed) =
-            await Task.Run(() => MoveIntoFolder(sourcePaths, destinationFolder!)).ConfigureAwait(false);
+            await Task.Run(() => DeskBox.Platform.DesktopFileMover.MoveIntoFolder(sourcePaths, destinationFolder!)).ConfigureAwait(false);
 
         if (moved.Count == 0)
         {
@@ -446,107 +446,6 @@ internal static class DeskBoxDesktopToolOperations
         });
     }
 
-    /// <summary>
-    /// Moves each source into <paramref name="destinationFolder"/>, keeping an existing destination
-    /// entry by renaming the incoming one ("name (2).ext") instead of overwriting it. Runs on a
-    /// worker thread; the widget's folder watchers pick the new items up from the file system.
-    /// </summary>
-    private static (List<(string SourcePath, string DestinationPath)> Moved, List<(string SourcePath, string Error)> Failed)
-        MoveIntoFolder(IReadOnlyList<string> sourcePaths, string destinationFolder)
-    {
-        var moved = new List<(string SourcePath, string DestinationPath)>();
-        var failed = new List<(string SourcePath, string Error)>();
-        string destinationRoot = Path.GetFullPath(destinationFolder);
-        try
-        {
-            Directory.CreateDirectory(destinationRoot);
-        }
-        catch (Exception ex)
-        {
-            failed.Add((destinationRoot, ex.Message));
-            return (moved, failed);
-        }
-
-        foreach (string rawSource in sourcePaths)
-        {
-            try
-            {
-                string source = Path.GetFullPath(rawSource);
-                bool isDirectory = Directory.Exists(source);
-                if (!isDirectory && !File.Exists(source))
-                {
-                    failed.Add((rawSource, "Source path was not found."));
-                    continue;
-                }
-
-                if (IsSameOrInside(source, destinationRoot) || IsSameOrInside(destinationRoot, source))
-                {
-                    failed.Add((rawSource, "Source is already inside the destination folder, or the destination is inside the source."));
-                    continue;
-                }
-
-                string destination = ResolveUniqueDestinationPath(source, destinationRoot, isDirectory);
-                if (isDirectory)
-                {
-                    Directory.Move(source, destination);
-                }
-                else
-                {
-                    File.Move(source, destination);
-                }
-
-                moved.Add((source, destination));
-            }
-            catch (Exception ex)
-            {
-                failed.Add((rawSource, ex.Message));
-            }
-        }
-
-        return (moved, failed);
-    }
-
-    private static bool IsSameOrInside(string candidatePath, string folderPath)
-    {
-        string normalizedCandidate = candidatePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        string normalizedFolder = folderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        if (normalizedCandidate.Length == 0 || normalizedFolder.Length == 0)
-        {
-            return false;
-        }
-
-        if (string.Equals(normalizedCandidate, normalizedFolder, StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        return normalizedCandidate.StartsWith(
-            normalizedFolder + Path.DirectorySeparatorChar,
-            StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string ResolveUniqueDestinationPath(string sourcePath, string destinationFolder, bool isDirectory)
-    {
-        string name = Path.GetFileName(sourcePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-        string candidate = Path.Combine(destinationFolder, name);
-        if (!File.Exists(candidate) && !Directory.Exists(candidate))
-        {
-            return candidate;
-        }
-
-        string stem = isDirectory ? name : Path.GetFileNameWithoutExtension(name);
-        string extension = isDirectory ? string.Empty : Path.GetExtension(name);
-        for (int index = 2; index < 10_000; index++)
-        {
-            candidate = Path.Combine(destinationFolder, $"{stem} ({index}){extension}");
-            if (!File.Exists(candidate) && !Directory.Exists(candidate))
-            {
-                return candidate;
-            }
-        }
-
-        throw new IOException($"No free destination name for '{name}'.");
-    }
 
     // ----------------------------------------------------------- music volume
 

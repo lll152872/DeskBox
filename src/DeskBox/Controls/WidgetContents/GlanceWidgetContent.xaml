@@ -366,11 +366,15 @@
                         <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{Binding WeekdayText}" Visibility="{Binding ShowWeekday, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
                     <TextBlock FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" MaxLines="1" Text="{x:Bind ViewModel.DayInfoLine, Mode=OneWay}" TextTrimming="CharacterEllipsis" Visibility="{x:Bind ViewModel.DayInfoLineVisibility, Mode=OneWay}" />
-                    <!-- 月视图也要有「最近一件事」这一行，否则大日历上只有几个小点，看不出内容。 -->
+                    <!-- 月视图也要有「最近一件事」这一行，否则大日历上只有几个小点，看不出内容。
+                         可点击：直接打开那一天的详情（详情里能新建/编辑/删除）。 -->
                     <TextBlock
+                        x:Name="MonthAgendaLine"
                         FontSize="11.5"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        IsTapEnabled="True"
                         MaxLines="1"
+                        Tapped="MonthAgendaLine_Tapped"
                         Text="{x:Bind ViewModel.AgendaLineText, Mode=OneWay}"
                         TextTrimming="CharacterEllipsis"
                         Visibility="{x:Bind ViewModel.AgendaLineVisibility, Mode=OneWay}" />

@@ -74,6 +74,21 @@ public sealed partial class GlanceWidgetContent
         await _viewModel.ReturnToCurrentMonthAsync();
     }
 
+    /// <summary>
+    /// 月视图那行议程不是装饰：点它等于点那一天的格子，直接弹出当天列表，
+    /// 否则用户看到「周一 08:00 实验项目八」却无处下手。
+    /// </summary>
+    private void MonthAgendaLine_Tapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (_viewModel.AgendaFocusDate is not { } date || sender is not FrameworkElement anchor)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        ShowDayDetail(anchor, date);
+    }
+
     private void ShowDayDetail(FrameworkElement anchor, DateOnly date)
     {
         GlanceCalendarDay? day = _viewModel.FindCalendarDay(date);
@@ -141,7 +156,14 @@ public sealed partial class GlanceWidgetContent
             panel.Children.Add(addButton);
         }
 
-        _dayDetailFlyout ??= new Flyout { Placement = FlyoutPlacementMode.Bottom };
+        // ShouldConstrainToRootBounds=false：widget 窗口只有一两百像素宽，
+        // 弹层默认被裁进窗口根边界，落在底部格子下方就直接看不见了（表现为「点不开」）。
+        _dayDetailFlyout ??= new Flyout
+        {
+            Placement = FlyoutPlacementMode.Bottom,
+            ShouldConstrainToRootBounds = false,
+        };
+        App.Log($"[Glance] 打开日期详情 {date:yyyy-MM-dd} 条数={agenda.Count}");
         _dayDetailFlyout.Content = panel;
         _dayDetailFlyout.ShowAt(anchor);
     }

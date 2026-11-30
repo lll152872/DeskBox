@@ -200,16 +200,20 @@ public sealed partial class GlanceWidgetViewModel
         {
             if (_todayAgenda.Count > 0)
             {
-                string first = _todayAgenda[0].Title;
-                string text = _todayAgenda.Count == 1
-                    ? first
-                    : $"{first} · {string.Format(GetCulture(), _localizationService.T("Glance.Agenda.More"), _todayAgenda.Count - 1)}";
+                GlanceAgendaItem first = _todayAgenda[0];
+                string title = _todayAgenda.Count == 1
+                    ? first.Title
+                    : $"{first.Title} · {string.Format(GetCulture(), _localizationService.T("Glance.Agenda.More"), _todayAgenda.Count - 1)}";
+
+                // 时间要带上：只写「实验项目八」看不出是几点，等于没信息。
+                string time = FormatAgendaTime(first);
+                string body = string.IsNullOrWhiteSpace(time) ? title : time + " " + title;
 
                 // 回落到未来某一天时补一个「周一」前缀，否则会被当成今天的事项。
                 DateOnly today = DateOnly.FromDateTime(DateTime.Today);
                 return _agendaFocusDate is { } focus && focus != today
-                    ? focus.ToString("ddd", GetCulture()) + " · " + text
-                    : text;
+                    ? focus.ToString("ddd", GetCulture()) + " " + body
+                    : body;
             }
 
             return HolidayCountdownText;
@@ -220,6 +224,9 @@ public sealed partial class GlanceWidgetViewModel
 
     public Visibility AgendaLineVisibility =>
         HasAgendaLine ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Day the agenda line is describing (today, or the next day that has items).</summary>
+    internal DateOnly? AgendaFocusDate => _agendaFocusDate;
 
     /// <summary>The seven days of the current week, sliced from the current month's grid.</summary>
     public IReadOnlyList<GlanceCalendarDay> WeekDays => _weekDays;

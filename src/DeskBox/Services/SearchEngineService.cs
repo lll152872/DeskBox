@@ -2565,6 +2565,30 @@ public sealed class SearchEngineService : IDisposable
     {
         var groups = new List<SearchResultGroup>();
 
+        // ---- 应用（.exe / .lnk）**提前到剪贴板之上**（2026-12-01 用户实报）----
+        //
+        // 起因：搜 `bil` 时第一条是剪贴板里的一条历史文本（“2345闯祸了…”），
+        // 而真正的哔哩哔哩快捷方式排在它下面。用户的期望是「能直接打开的东西」优先，
+        // 不是「曾经复制过的一段字」。
+        //
+        // 为什么单独提一段、而不是把整个 File 档提前：
+        // 整个 File 提上去会把普通文档/文件夹也压到剪贴板前面，那是另一个取舍；
+        // 本次只解决“应用 vs 剪贴板”，普通文件的位置保持原样。
+        var applications = rankedResults
+            .Where(r => r.Kind == SearchResultKind.File && r.IsApplication)
+            .ToList();
+        if (applications.Count > 0)
+        {
+            groups.Add(new SearchResultGroup
+            {
+                Kind = SearchResultKind.File,
+                DisplayName = _localizationService.T("Search.Tab.App"),
+                Items = applications,
+                TotalCount = applications.Count,
+                IsApplicationSection = true
+            });
+        }
+
         var groupOrder = new[]
         {
             (SearchResultKind.Action, _localizationService.T("Search.Group.Actions")),
@@ -2580,23 +2604,8 @@ public sealed class SearchEngineService : IDisposable
         {
             if (kind == SearchResultKind.File)
             {
-                // Applications (.exe / .lnk) and documents are reported as two distinct
-                // sections so the view never has to guess which bucket a file belongs to.
-                var applications = rankedResults
-                    .Where(r => r.Kind == SearchResultKind.File && r.IsApplication)
-                    .ToList();
-                if (applications.Count > 0)
-                {
-                    groups.Add(new SearchResultGroup
-                    {
-                        Kind = SearchResultKind.File,
-                        DisplayName = _localizationService.T("Search.Tab.App"),
-                        Items = applications,
-                        TotalCount = applications.Count,
-                        IsApplicationSection = true
-                    });
-                }
-
+                // 应用已经在上面单独发过了，这里只发**非应用**文件，
+                // 否则同一个结果会出现两遍。
                 var files = rankedResults
                     .Where(r => r.Kind == SearchResultKind.File && !r.IsApplication)
                     .ToList();

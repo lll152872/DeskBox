@@ -922,6 +922,36 @@ public sealed partial class WidgetManager
             .ToList();
     }
 
+    /// <summary>
+    /// Built-in (non-custom) widget instances from the live layout slice. Custom widgets have
+    /// their own enumerator plus config resolution; this one returns the raw
+    /// <see cref="WidgetConfig"/> rows so a read-only caller (the
+    /// <c>deskbox_desktop_get_layout</c> MCP tool) can report the layout's own field values
+    /// instead of re-reading widget-layout.json and racing the host that owns it.
+    /// </summary>
+    internal IReadOnlyList<WidgetConfig> GetBuiltInWidgetInstances()
+    {
+        return _settingsService.Settings.WidgetLayout.Widgets
+            .Where(widget => widget.WidgetKind != WidgetKind.Custom && !IsDeleted(widget.Id))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Effective enabled flag for a widget row handed to an external reader. Singleton feature
+    /// kinds follow <c>featureWidgetEnabledStates</c> (the same switch the desktop honours);
+    /// every other kind, <see cref="WidgetKind.File"/> included, is enabled unless the instance
+    /// itself is disabled.
+    /// </summary>
+    internal bool ResolveReportedWidgetEnabled(WidgetKind kind, bool isDisabled)
+    {
+        if (!FeatureWidgetSettings.IsFeatureWidget(kind))
+        {
+            return !isDisabled;
+        }
+
+        return GetFeatureWidgetEnabledState(kind) && !isDisabled;
+    }
+
     public async Task<GlanceWidgetInstanceInfo> CreateCustomWidgetAsync(
         string? templateOrPackageSpec = null,
         string? logicJsOverride = null,

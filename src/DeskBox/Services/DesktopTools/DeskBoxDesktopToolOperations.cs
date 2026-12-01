@@ -79,6 +79,13 @@ internal static class DeskBoxDesktopToolOperations
             rows.Add((instance, manager.ResolveCustomWidgetConfig(instance.Id, allowTemplateMetadataFallback: false)));
         }
 
+        // Built-in widgets (File surfaces, Clipboard, Glance, Search, ...) live in the same
+        // widget-layout.json slice but are not custom widgets, so GetCustomWidgetInstances()
+        // never returns them - which made this tool report an empty desktop. Read them from the
+        // host's live slice: no second disk read and no race against the process owning the file.
+        WidgetManager host = manager;
+        IReadOnlyList<WidgetConfig> builtIns = host.GetBuiltInWidgetInstances();
+
         return DeskBoxAgentBridgeServer.BuildSuccessJson(writer =>
         {
             bool iconsHidden;
@@ -91,14 +98,19 @@ internal static class DeskBoxDesktopToolOperations
                 iconsHidden = false;
             }
 
-            writer.WriteNumber("widgetCount", rows.Count);
+            writer.WriteNumber("widgetCount", rows.Count + builtIns.Count);
             writer.WriteBoolean("desktopIconsHidden", iconsHidden);
             writer.WriteStartArray("widgets");
             foreach ((GlanceWidgetInstanceInfo instance, WidgetConfig? config) in rows)
             {
                 writer.WriteStartObject();
+                writer.WriteString("source", "custom");
+                // widgetId is what the other desktop tools consume; id keeps the merged array
+                // uniform now that built-in rows are reported next to custom ones.
                 writer.WriteString("widgetId", instance.Id);
+                writer.WriteString("id", instance.Id);
                 writer.WriteString("name", string.IsNullOrWhiteSpace(config?.Name) ? instance.Name : config!.Name);
+                writer.WriteString("kind", nameof(WidgetKind.Custom));
                 writer.WriteBoolean("enabled", instance.IsEnabled);
                 writer.WriteBoolean("visible", config is { IsVisible: true } and { IsDisabled: false });
                 writer.WriteBoolean("collapsed", config?.IsCollapsed == true);
@@ -109,6 +121,43 @@ internal static class DeskBoxDesktopToolOperations
                 if (!string.IsNullOrWhiteSpace(config?.MappedFolderPath))
                 {
                     writer.WriteString("mappedFolderPath", config!.MappedFolderPath!);
+                }
+
+                writer.WriteEndObject();
+            }
+
+            foreach (WidgetConfig config in builtIns)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("source", "builtin");
+                writer.WriteString("widgetId", config.Id);
+                writer.WriteString("id", config.Id);
+                writer.WriteString("name", config.Name);
+                // Field names mirror widget-layout.json (widgetKind, x, y, width, height,
+                // isCollapsed); an unknown future kind keeps its raw token instead of collapsing
+                // to an enum default.
+                writer.WriteString(
+                    "kind",
+                    config.IsUnknownFutureKind && !string.IsNullOrWhiteSpace(config.UnknownWidgetKindRawValue)
+                        ? config.UnknownWidgetKindRawValue!
+                        : config.WidgetKind.ToString());
+                writer.WriteBoolean("enabled", host.ResolveReportedWidgetEnabled(config.WidgetKind, config.IsDisabled));
+                writer.WriteBoolean("visible", config.IsVisible && !config.IsDisabled);
+                writer.WriteBoolean("collapsed", config.IsCollapsed);
+                writer.WriteBoolean("disabled", config.IsDisabled);
+                writer.WriteNumber("x", config.X);
+                writer.WriteNumber("y", config.Y);
+                writer.WriteNumber("width", config.Width);
+                writer.WriteNumber("height", config.Height);
+                writer.WriteBoolean("needsInitialPlacement", config.NeedsInitialPlacement);
+                if (!string.IsNullOrWhiteSpace(config.MappedFolderPath))
+                {
+                    writer.WriteString("mappedFolderPath", config.MappedFolderPath!);
+                }
+
+                if (!string.IsNullOrWhiteSpace(config.ManagedFolderName))
+                {
+                    writer.WriteString("managedFolderName", config.ManagedFolderName!);
                 }
 
                 writer.WriteEndObject();

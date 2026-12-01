@@ -36,7 +36,7 @@ internal static class DeskBoxDesktopToolsCatalog
     /// </summary>
     internal static IReadOnlyList<DeskBoxAgentCliEntry.McpToolSummary> Summaries =>
     [
-        new(ToolGetLayout, "Read the live desktop layout: every custom widget with its id, name, position, size and visibility", "Read the live desktop layout"),
+        new(ToolGetLayout, "Read the live desktop layout: every widget on the desktop (built-in and custom) with its id, name, kind, position, size and visibility", "Read the live desktop layout"),
         new(ToolHideIcons, "Hide the native Windows desktop icons (session-scoped, restored when DeskBox exits)", "Hide native desktop icons"),
         new(ToolShowIcons, "Show the native Windows desktop icons again", "Show native desktop icons"),
         new(ToolListShortcuts, "List desktop shortcuts with their target path", "List desktop shortcuts"),
@@ -56,9 +56,12 @@ internal static class DeskBoxDesktopToolsCatalog
         WriteTool(
             writer,
             ToolGetLayout,
-            "Read the live DeskBox desktop layout: every custom widget on the desktop with its widgetId, name, " +
+            "Read the live DeskBox desktop layout: every widget on the desktop with its widgetId, name, kind, " +
             "position (physical pixels), size (logical pixels), visibility and mapped folder, plus whether the " +
-            "native desktop icons are currently hidden. Requires the DeskBox desktop host to be running.",
+            "native desktop icons are currently hidden. Each row carries source=\"builtin\" (File surfaces, " +
+            "Clipboard, Glance, Search, Todo, ...) or source=\"custom\" (declarative native widgets); built-in " +
+            "rows report kind from widgetKind and enabled from featureWidgetEnabledStates. Requires the DeskBox " +
+            "desktop host to be running.",
             writeProperties: static _ => { },
             readOnly: true,
             destructive: false,

@@ -1933,10 +1933,15 @@ public sealed partial class SearchPopupViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Splits the unified "All" list into explicit sections so applications (.exe / .lnk)
-    /// never interleave with documents: actions and DeskBox content stay on top, then the
-    /// application block, then everything else. Each block gets a caption on its first row.
-    /// Other tabs are left untouched and only have stale captions cleared.
+    /// never interleave with documents: actions and DeskBox content stay on top, **applications
+    /// come next**, then clipboard history, then documents/folders. Each block gets a caption on
+    /// its first row. Other tabs are left untouched and only have stale captions cleared.
     /// </summary>
+    /// <remarks>
+    /// 2026-12-01 用户实报：搜 `bil` 时第一条是剪贴板里的一条历史文本，而哔哩哔哩快捷方式
+    /// 被压在它下面。原来的归类把剪贴板归进"DeskBox content"（与应用同属"非文件"），
+    /// 于是剪贴板总在应用之前。现在把剪贴板单独抽出来，排到应用**之后**。
+    /// </remarks>
     private List<SearchResultItem> ApplyUnifiedSections(List<SearchResultItem> items, SearchTabItem tab)
     {
         foreach (SearchResultItem poolItem in ActivePool)
@@ -1950,12 +1955,18 @@ public sealed partial class SearchPopupViewModel : ObservableObject, IDisposable
         }
 
         var ordered = new List<SearchResultItem>(items.Count);
+        var clipboard = new List<SearchResultItem>();
         var applications = new List<SearchResultItem>();
         var files = new List<SearchResultItem>();
 
         foreach (SearchResultItem item in items)
         {
-            if (!IsFileLike(item))
+            if (item.Kind == SearchResultKind.Clipboard)
+            {
+                // 剪贴板不再和 actions/widgets 混在一起 —— 它要掉到应用下面。
+                clipboard.Add(item);
+            }
+            else if (!IsFileLike(item))
             {
                 ordered.Add(item);
             }
@@ -1973,6 +1984,12 @@ public sealed partial class SearchPopupViewModel : ObservableObject, IDisposable
         {
             applications[0].SectionHeader = _localizationService.T("Search.Tab.App");
             ordered.AddRange(applications);
+        }
+
+        if (clipboard.Count > 0)
+        {
+            clipboard[0].SectionHeader = _localizationService.T("Search.Type.Clipboard");
+            ordered.AddRange(clipboard);
         }
 
         if (files.Count > 0)

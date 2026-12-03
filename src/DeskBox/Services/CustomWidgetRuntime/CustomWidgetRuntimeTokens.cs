@@ -24,6 +24,8 @@ public static partial class CustomWidgetRuntimeTokens
                 "cpu.percent", "cpu.percentExact", "cpu.history",
                 "memory.percent", "memory.usedGb", "memory.totalGb", "memory.summaryText", "memory.compactText", "memory.history",
                 "gpu.name", "gpu.percent", "gpu.vramUsedGb", "gpu.vramTotalGb", "gpu.vramPercent", "gpu.vramSummary", "gpu.vramCompact", "gpu.history",
+                // 温度只有 NVIDIA 卡能读（NVML）；其他机器上解析为 "--"，但 token 本身要合法。
+                "gpu.temperatureC", "gpu.temperatureText",
                 "disk.percent", "disk.freeGb", "disk.totalGb", "disk.name", "disk.summary",
                 "net.downText", "net.upText", "net.summaryText", "net.history",
                 "battery.percent", "battery.hasBattery", "battery.statusText",

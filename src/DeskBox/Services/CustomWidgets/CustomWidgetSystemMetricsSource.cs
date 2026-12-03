@@ -52,6 +52,11 @@ public sealed record CustomWidgetSystemMetricsSnapshot
     public double GpuVramPercent { get; init; }
     public bool GpuIsSharedMemory { get; init; }
 
+    /// <summary>
+    /// GPU 核心温度（摄氏）。0 表示本次没读到（没 NVIDIA 卡 / NVML 不可用）。
+    /// </summary>
+    public double GpuTemperatureC { get; init; }
+
     public double DiskPrimaryPercent { get; init; }
     public double DiskPrimaryFreeGb { get; init; }
     public double DiskPrimaryTotalGb { get; init; }
@@ -99,6 +104,12 @@ public sealed record CustomWidgetSystemMetricsSnapshot
 
             "gpu.name" => GpuName,
             "gpu.percent" => Math.Round(GpuPercent).ToString(CultureInfo.InvariantCulture),
+            "gpu.temperatureC" => GpuTemperatureC > 0
+                ? Math.Round(GpuTemperatureC).ToString(CultureInfo.InvariantCulture)
+                : "--",
+            "gpu.temperatureText" => GpuTemperatureC > 0
+                ? FormattableString.Invariant($"{GpuTemperatureC:0} °C")
+                : "--",
             "gpu.vramUsedGb" => vramUsedText,
             "gpu.vramTotalGb" => vramTotalText,
             "gpu.vramPercent" => Math.Round(GpuVramPercent).ToString(CultureInfo.InvariantCulture),
@@ -603,6 +614,7 @@ public sealed class CustomWidgetSystemMetricsSource
         double vramTotalGb = _latest.GpuVramTotalGb;
         double vramPercent = _latest.GpuVramPercent;
         bool gpuIsShared = _latest.GpuIsSharedMemory;
+        double gpuTempC = _latest.GpuTemperatureC;
 
         if (sampleGpu)
         {
@@ -622,7 +634,23 @@ public sealed class CustomWidgetSystemMetricsSource
                 gpuIsShared = isShared;
             }
 
-            if (_gpuCounterSampler.TrySampleGpuPercent(
+            // NVML 优先：它直接问 NVIDIA 驱动要「这块独显」的温度与利用率。
+            // 为什么不能只靠 D3DKMT：混合显卡 / 远程虚拟显示器的机器上它会一直读成 0（本机实测），
+            // 而状态条上的 GPU% 必须是真数值。
+            bool gpuSampledFromNvml = false;
+            if (NvmlGpuTelemetry.TryRead(out int nvmlTemperatureC, out double nvmlUtilizationPercent))
+            {
+                gpuTempC = nvmlTemperatureC;
+                if (nvmlUtilizationPercent >= 0)
+                {
+                    gpuPercent = Math.Clamp(nvmlUtilizationPercent, 0, 100);
+                    AppendHistory(_gpuHistory, gpuPercent);
+                    gpuSampledFromNvml = true;
+                }
+            }
+
+            if (!gpuSampledFromNvml &&
+                _gpuCounterSampler.TrySampleGpuPercent(
                     _dxgiVramSampler.HasAdapterLuid,
                     _dxgiVramSampler.AdapterLuid,
                     out double sampledGpuPct,
@@ -658,6 +686,7 @@ public sealed class CustomWidgetSystemMetricsSource
             GpuVramTotalGb = vramTotalGb,
             GpuVramPercent = vramPercent,
             GpuIsSharedMemory = gpuIsShared,
+            GpuTemperatureC = gpuTempC,
             DiskPrimaryPercent = _cachedDiskPercent,
             DiskPrimaryFreeGb = _cachedDiskFreeGb,
             DiskPrimaryTotalGb = _cachedDiskTotalGb,

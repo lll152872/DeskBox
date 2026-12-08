@@ -1,6 +1,7 @@
 using System.Globalization;
 using DeskBox.Models;
 using DeskBox.Services;
+using DeskBox.Services.Calendar;
 using Microsoft.UI.Xaml;
 
 namespace DeskBox.ViewModels;
@@ -18,6 +19,8 @@ public sealed partial class GlanceWidgetViewModel
     private IReadOnlyList<GlanceAgendaItem> _todayAgenda = [];
     // 今天没有议程时，卡片回落到「最近一个有事的一天」，这里记着是哪一天。
     private DateOnly? _agendaFocusDate;
+    // 下一次需要把「已开始的课」从卡片上摘掉的时刻（今天剩余事件的最早开始时间）。
+    private TimeOnly? _agendaNextCalendarStart;
     private IReadOnlyList<GlanceCalendarDay> _weekDays = [];
     private GlanceCalendarDay? _todayCalendarDay;
     private GlanceHolidayCountdown? _holidayCountdown;
@@ -574,45 +577,46 @@ public sealed partial class GlanceWidgetViewModel
 
         DayInfoLine = string.Join(" · ", parts.Distinct(StringComparer.Ordinal));
         _holidayCountdown = holidays ? GlanceHolidayMarkService.GetCountdown(today, culture) : null;
-        _todayAgenda = ResolveFocusAgenda(today);
+        ResolveFocusAgenda(today, DateTime.Now);
         RaiseDayInfoProperties();
     }
 
     /// <summary>
-    /// Agenda shown by the day card: today's open items (plus overdue) when there are any,
-    /// otherwise the nearest upcoming day that has something. A card that only says
-    /// "nothing today" on a Sunday evening is useless; "周一 · 实验项目八" is not.
-    /// Lookahead is capped at two weeks so an empty stretch still falls back to the
-    /// festival/holiday countdown.
+    /// Agenda shown by the day card: today's items that have not started yet (plus
+    /// overdue to-dos) when there are any, otherwise the nearest upcoming day that
+    /// has something. A card that only says "nothing today" on a Sunday evening is
+    /// useless; "周一 · 实验项目八" is not. Lookahead is capped at two weeks so an
+    /// empty stretch still falls back to the festival/holiday countdown.
     /// </summary>
-    private IReadOnlyList<GlanceAgendaItem> ResolveFocusAgenda(DateOnly today)
+    private void ResolveFocusAgenda(DateOnly today, DateTime now)
     {
-        const int MaxLookaheadDays = 14;
+        GlanceAgendaSelection selection = GlanceAgendaPresentationFilter.Select(
+            _gridAgenda,
+            today,
+            now,
+            IsCalDavAgendaItem);
 
-        // 逾期待办要顶上来，但「已过期」的日历事件不该出现：昨天上过的课不是待办，
-        // 挂一屏「已逾期」既没用又吓人。日历事件只取今天。
-        GlanceAgendaItem[] todays = _gridAgenda
-            .Where(item => item.Date == today
-                || (item.Date < today && !IsCalDavAgendaItem(item)))
-            .ToArray();
-        if (todays.Length > 0)
+        _agendaFocusDate = selection.FocusDate;
+        _todayAgenda = selection.Items;
+        _agendaNextCalendarStart = selection.NextCalendarStart;
+    }
+
+    /// <summary>
+    /// Called by the clock tick: once the current time passes the next class start,
+    /// the day card must drop that class and show the following one.
+    /// </summary>
+    internal bool RefreshAgendaForTimeIfNeeded(DateTime now)
+    {
+        if (_agendaNextCalendarStart is not { } start ||
+            TimeOnly.FromDateTime(now) < start ||
+            DateOnly.FromDateTime(now) != _agendaFocusDate ||
+            _isDisposed)
         {
-            _agendaFocusDate = today;
-            return todays;
+            return false;
         }
 
-        DateOnly? next = _gridAgenda
-            .Where(item => item.Date > today)
-            .Select(item => (DateOnly?)item.Date)
-            .Min();
-        if (next is { } nextDay && nextDay.DayNumber - today.DayNumber <= MaxLookaheadDays)
-        {
-            _agendaFocusDate = nextDay;
-            return _gridAgenda.Where(item => item.Date == nextDay).ToArray();
-        }
-
-        _agendaFocusDate = null;
-        return [];
+        UpdateDayInfo();
+        return true;
     }
 
     private static IReadOnlyList<GlanceCalendarDay> SliceWeek(IReadOnlyList<GlanceCalendarDay> days, DateOnly today)

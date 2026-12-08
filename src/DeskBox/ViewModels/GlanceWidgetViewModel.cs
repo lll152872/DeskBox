@@ -1158,9 +1158,11 @@ public sealed partial class GlanceWidgetViewModel : ObservableObject, IDisposabl
 
     private void ClockTimer_Tick(DispatcherQueueTimer sender, object args)
     {
-        DateOnly currentDate = DateOnly.FromDateTime(DateTime.Now);
+        DateTime now = DateTime.Now;
+        DateOnly currentDate = DateOnly.FromDateTime(now);
         UpdateDateAndTime();
         RefreshIfObservedDateChanged(currentDate);
+        RefreshAgendaForTimeIfNeeded(now);
         UpdateClockTimer();
     }
 

@@ -1,6 +1,7 @@
 using System.Globalization;
 using DeskBox.Models;
 using DeskBox.Services;
+using DeskBox.Services.Calendar;
 
 namespace DeskBox.Tests;
 
@@ -195,6 +196,72 @@ public sealed class GlanceStyleAndDayInfoTests
         Assert.Equal(new TimeOnly(15, 0), agenda[1].Time);
         Assert.Null(agenda[2].Time);
         Assert.All(agenda, item => Assert.Equal("todo-1", item.SourceWidgetId));
+    }
+
+    [Fact]
+    public void DayCardAgenda_DropsClassesThatAlreadyStarted()
+    {
+        DateOnly today = new(2026, 12, 8);
+        DateTime atEleven = new(2026, 12, 8, 11, 21, 0);
+        GlanceAgendaItem lab = new("caldav:lab:20261208", "实验：网络及网络服务配置", today, new TimeOnly(8, 0), false, null, "caldav");
+        GlanceAgendaItem ai = new("caldav:ai:20261208", "人工智能", today, new TimeOnly(15, 55), false, null, "caldav");
+        GlanceAgendaItem tomorrow = new("caldav:lab:20261209", "明天第一节", today.AddDays(1), new TimeOnly(8, 0), false, null, "caldav");
+        GlanceAgendaItem[] agenda = [lab, ai, tomorrow];
+
+        GlanceAgendaSelection selection = GlanceAgendaPresentationFilter.Select(
+            agenda, today, atEleven, item => item.SourceWidgetId == "caldav");
+
+        Assert.Equal(today, selection.FocusDate);
+        Assert.Equal(["人工智能"], selection.Items.Select(item => item.Title).ToArray());
+        Assert.Equal(new TimeOnly(15, 55), selection.NextCalendarStart);
+    }
+
+    [Fact]
+    public void DayCardAgenda_KeepsOverdueTodosAndAllDayEvents()
+    {
+        DateOnly today = new(2026, 12, 8);
+        DateTime evening = new(2026, 12, 8, 21, 0, 0);
+        GlanceAgendaItem lab = new("caldav:lab:20261208", "实验", today, new TimeOnly(8, 0), false, null, "caldav");
+        GlanceAgendaItem allDay = new("caldav:allday:20261208", "全天活动", today, null, false, null, "caldav");
+        GlanceAgendaItem overdueTodo = new("todo:1", "逾期待办", today.AddDays(-1), new TimeOnly(9, 0), false, null, "todo-1");
+        GlanceAgendaItem[] agenda = [lab, allDay, overdueTodo];
+
+        GlanceAgendaSelection selection = GlanceAgendaPresentationFilter.Select(
+            agenda, today, evening, item => item.SourceWidgetId == "caldav");
+
+        Assert.Equal(today, selection.FocusDate);
+        Assert.Equal(["全天活动", "逾期待办"], selection.Items.Select(item => item.Title).ToArray());
+        Assert.Null(selection.NextCalendarStart);
+    }
+
+    [Fact]
+    public void DayCardAgenda_FallsBackToNextDayWhenAllOfTodayHasStarted()
+    {
+        DateOnly today = new(2026, 12, 8);
+        DateTime evening = new(2026, 12, 8, 21, 0, 0);
+        GlanceAgendaItem lab = new("caldav:lab:20261208", "实验", today, new TimeOnly(8, 0), false, null, "caldav");
+        GlanceAgendaItem tomorrow = new("caldav:ai:20261209", "明天人工智能", today.AddDays(1), new TimeOnly(10, 0), false, null, "caldav");
+        GlanceAgendaItem[] agenda = [lab, tomorrow];
+
+        GlanceAgendaSelection selection = GlanceAgendaPresentationFilter.Select(
+            agenda, today, evening, item => item.SourceWidgetId == "caldav");
+
+        Assert.Equal(today.AddDays(1), selection.FocusDate);
+        Assert.Equal(["明天人工智能"], selection.Items.Select(item => item.Title).ToArray());
+        Assert.Null(selection.NextCalendarStart);
+    }
+
+    [Fact]
+    public void DayCardAgenda_NeverFallsBackBeyondTwoWeeks()
+    {
+        DateOnly today = new(2026, 12, 8);
+        GlanceAgendaItem far = new("caldav:far", "很远以后", today.AddDays(20), new TimeOnly(8, 0), false, null, "caldav");
+
+        GlanceAgendaSelection selection = GlanceAgendaPresentationFilter.Select(
+            [far], today, today.ToDateTime(new TimeOnly(11, 0)), item => item.SourceWidgetId == "caldav");
+
+        Assert.Null(selection.FocusDate);
+        Assert.Empty(selection.Items);
     }
 
     [Fact]
